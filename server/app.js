@@ -19,6 +19,7 @@ import categoryRoutes from './routes/categoryRoutes.js';
 import subcategoryRoutes from './routes/subcategoryRoutes.js';
 import bannerRoutes from './routes/bannerRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
+import seoRoutes from './routes/seoRoutes.js';
 
 import {
   notFound,
@@ -39,7 +40,7 @@ app.use(
 
 app.use(
   cors({
-    origin: (process.env.CLIENT_URL || 'http://localhost:5173')
+    origin: (process.env.CLIENT_URL || 'https://apna3dpro.onrender.com/')
       .split(',')
       .map((s) => s.trim()),
     credentials: true,
@@ -127,6 +128,7 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/subcategories', subcategoryRoutes);
 app.use('/api/banners', bannerRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/', seoRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

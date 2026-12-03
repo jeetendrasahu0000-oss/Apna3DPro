@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import styles from './SubcategoryManager.module.css';
 
-const API_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
-).replace(/\/$/, '');
+const API_URL = import.meta.env.VITE_API_URL.replace(/\/$/, '');
 
 const emptyForm = {
   name: '',
@@ -269,7 +267,6 @@ export default function SubcategoryManager() {
       {success && <div className={styles.success}>{success}</div>}
 
       <div className={styles.content}>
-        {/* FORM */}
         <form className={styles.form} onSubmit={handleSubmit}>
           <div className={styles.formHeader}>
             <h2>
@@ -403,7 +400,6 @@ export default function SubcategoryManager() {
           )}
         </form>
 
-        {/* SUBCATEGORY LIST */}
         <div className={styles.list}>
           <div className={styles.listHeader}>
             <h2>All Subcategories</h2>
@@ -424,7 +420,9 @@ export default function SubcategoryManager() {
             <select
               id="categoryFilter"
               value={filterCategory}
-              onChange={(event) => setFilterCategory(event.target.value)}
+              onChange={(event) =>
+                setFilterCategory(event.target.value)
+              }
             >
               <option value="all">All Categories</option>
 

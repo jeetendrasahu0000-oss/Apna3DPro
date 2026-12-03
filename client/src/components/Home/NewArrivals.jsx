@@ -1,12 +1,11 @@
+
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiArrowUpRight } from 'react-icons/fi';
 
 import styles from './NewArrivals.module.css';
 
-const API_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
-).replace(/\/$/, '');
+const API_URL = import.meta.env.VITE_API_URL.replace(/\/$/, '');
 
 const getImage = (product) => {
   if (product.primaryImage) {
@@ -89,7 +88,10 @@ export default function NewArrivals() {
 
           <Link to="/shop" className={styles.viewAll}>
             View all
-            <FiArrowUpRight aria-hidden="true" className={styles.viewAllIcon} />
+            <FiArrowUpRight
+              aria-hidden="true"
+              className={styles.viewAllIcon}
+            />
           </Link>
         </div>
 
@@ -111,14 +113,17 @@ export default function NewArrivals() {
               const price = Number(product.pricePerPiece ?? product.price ?? 0);
               const discount = Number(product.discountPrice || 0);
 
-              const hasDiscount = price > 0 && discount > 0 && discount < price;
+              const hasDiscount =
+                price > 0 && discount > 0 && discount < price;
+
               const finalPrice = hasDiscount ? discount : price;
 
               const discountPercentage = hasDiscount
                 ? Math.round(((price - discount) / price) * 100)
                 : 0;
 
-              const category = product.category?.name || product.category || '';
+              const category =
+                product.category?.name || product.category || '';
 
               return (
                 <li key={product._id}>

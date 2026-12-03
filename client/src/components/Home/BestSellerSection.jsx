@@ -1,12 +1,11 @@
+
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiArrowUpRight } from 'react-icons/fi';
 
 import styles from './BestSellerSection.module.css';
 
-const API_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
-).replace(/\/$/, '');
+const API_URL = import.meta.env.VITE_API_URL.replace(/\/$/, '');
 
 const getProductImage = (product) => {
   if (product.primaryImage) {
@@ -86,7 +85,10 @@ const BestSellerSection = () => {
 
           <Link to="/shop" className={styles.viewAll}>
             View all
-            <FiArrowUpRight aria-hidden="true" className={styles.viewAllIcon} />
+            <FiArrowUpRight
+              aria-hidden="true"
+              className={styles.viewAllIcon}
+            />
           </Link>
         </div>
 
@@ -105,7 +107,9 @@ const BestSellerSection = () => {
             {products.map((product) => {
               const image = getProductImage(product);
               const title = product.title || product.name;
-              const price = Number(product.pricePerPiece ?? product.price ?? 0);
+              const price = Number(
+                product.pricePerPiece ?? product.price ?? 0
+              );
               const discountPrice = Number(product.discountPrice || 0);
 
               const hasDiscount =
@@ -117,7 +121,8 @@ const BestSellerSection = () => {
                 ? Math.round(((price - discountPrice) / price) * 100)
                 : 0;
 
-              const category = product.category?.name || product.category || '';
+              const category =
+                product.category?.name || product.category || '';
 
               return (
                 <li key={product._id}>

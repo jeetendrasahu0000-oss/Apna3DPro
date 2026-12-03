@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 
 import styles from './Home.module.css';
 
+import SEO from '../../components/SEO/SEO.jsx';
+import StructuredData from '../../components/SEO/StructuredData.jsx';
+
 import Scene from '../../components/showcase/Scene.jsx';
 import HangerRail from '../../components/showcase/HangerRail.jsx';
 import ProductViewer from '../../components/showcase/ProductViewer.jsx';
@@ -41,69 +44,81 @@ export default function Home() {
   }, []);
 
   return (
-    <main className={styles.page}>
+    <>
+      {/* HOMEPAGE SEO */}
+      <SEO
+        title="Men's Clothing Store & Premium Fashion Online"
+        description="Shop premium men's fashion at APNA MENS WEAR. Explore oversized T-shirts, shirts, jeans, cargo pants, joggers, hoodies and co-ord sets. Discover stylish men's clothing online in India."
+        path="/"
+      />
 
-      {/* EXISTING 3D SHOWCASE */}
+      {/* ORGANIZATION + WEBSITE STRUCTURED DATA */}
+      <StructuredData />
 
-      <section className={styles.hero}>
-        <Scene />
+      <main className={styles.page}>
 
-        <HangerRail
-          products={products}
-          onHover={setHovered}
-          onSelect={handleSelect}
-        />
+        {/* EXISTING 3D SHOWCASE */}
 
-        <div className={styles.caption}>
-          <h1 className={styles.title} key={caption}>
-            {caption}
-          </h1>
+        <section className={styles.hero}>
+          <Scene />
 
-          <Link className={styles.shopAll} to="/shop">
-            SHOP ALL <span aria-hidden="true">↗</span>
-          </Link>
+          <HangerRail
+            products={products}
+            onHover={setHovered}
+            onSelect={handleSelect}
+          />
+
+          <div className={styles.caption}>
+            <h1 className={styles.title} key={caption}>
+              {caption}
+            </h1>
+
+            <Link className={styles.shopAll} to="/shop">
+              SHOP ALL <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        </section>
+
+        {/* 3D PRODUCT VIEWER */}
+
+        {selectedIndex !== null && (
+          <ProductViewer
+            products={products}
+            startIndex={selectedIndex}
+            onClose={handleClose}
+          />
+        )}
+
+        {/* ANNOUNCEMENT BAR */}
+
+        <AnnouncementBar />
+
+        {/* HOMEPAGE SECTIONS */}
+
+        <div className={styles.homeSections}>
+
+          {/* CATEGORIES */}
+
+          <CategoryCircles />
+
+          {/* BEST SELLERS */}
+
+          <BestSellerSection />
+
+          {/* DYNAMIC ADMIN PROMOTIONAL BANNERS */}
+
+          <PromotionalBanners />
+
+          {/* FEATURED PRODUCTS */}
+
+          <FeaturedProducts />
+
+          {/* NEW ARRIVALS */}
+
+          <NewArrivals />
+
         </div>
-      </section>
-
-      {/* 3D PRODUCT VIEWER */}
-
-      {selectedIndex !== null && (
-        <ProductViewer
-          products={products}
-          startIndex={selectedIndex}
-          onClose={handleClose}
-        />
-      )}
-
-      {/* ANNOUNCEMENT BAR */}
-
-      <AnnouncementBar />
-
-      {/* HOMEPAGE SECTIONS */}
-
-      <div className={styles.homeSections}>
-
-        {/* CATEGORIES */}
-
-        <CategoryCircles />
-
-        {/* BEST SELLERS */}
-
-        <BestSellerSection />
-
-        {/* DYNAMIC ADMIN PROMOTIONAL BANNERS */}
-
-        <PromotionalBanners />
-
-        {/* FEATURED PRODUCTS */}
-
-        <FeaturedProducts />
-
-        {/* NEW ARRIVALS */}
-
-        <NewArrivals />
-
-      </div>
-    </main>
+      </main>
+    </>
   );
 }

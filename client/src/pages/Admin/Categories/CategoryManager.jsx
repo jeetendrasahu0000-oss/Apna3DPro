@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import styles from './CategoryManager.module.css';
 
-const API_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
-).replace(/\/$/, '');
+const API_URL = import.meta.env.VITE_API_URL.replace(/\/$/, '');
 
 const emptyForm = {
   name: '',
@@ -64,11 +62,12 @@ export default function CategoryManager() {
 
     setForm((previous) => ({
       ...previous,
-      [name]: type === 'checkbox'
-        ? checked
-        : name === 'sortOrder'
-          ? Number(value)
-          : value,
+      [name]:
+        type === 'checkbox'
+          ? checked
+          : name === 'sortOrder'
+            ? Number(value)
+            : value,
     }));
   };
 

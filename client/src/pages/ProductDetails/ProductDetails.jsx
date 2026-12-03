@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+
 import {
   FiArrowLeft,
   FiCheck,
@@ -9,6 +10,11 @@ import {
 } from 'react-icons/fi';
 
 import { api } from '../../api/client.js';
+
+import SEO from '../../components/SEO/SEO.jsx';
+import ProductSEO from '../../components/SEO/ProductSEO.jsx';
+import BreadcrumbSchema from '../../components/SEO/BreadcrumbSchema.jsx';
+
 import styles from './ProductDetails.module.css';
 
 const CART_KEY = 'apna-cart';
@@ -26,9 +32,7 @@ const formatPrice = (value) =>
     maximumFractionDigits: 0,
   });
 
-// =====================================
 // IMAGE URL NORMALIZER
-// =====================================
 
 function getImageUrl(image) {
   if (!image) return '';
@@ -38,18 +42,24 @@ function getImageUrl(image) {
   }
 
   if (typeof image === 'object') {
-    return image.url || image.secure_url || image.src || image.path || '';
+    return (
+      image.url ||
+      image.secure_url ||
+      image.src ||
+      image.path ||
+      ''
+    );
   }
 
   return '';
 }
 
-// =====================================
 // GET ALL PRODUCT IMAGES
-// =====================================
 
 function getProductImages(product, color) {
-  const productImages = Array.isArray(product?.images) ? product.images : [];
+  const productImages = Array.isArray(product?.images)
+    ? product.images
+    : [];
 
   const colorImages = color?.images || {};
 
@@ -83,18 +93,25 @@ function getProductImages(product, color) {
         typeof image === 'object' && image.alt
           ? image.alt
           : `${product?.name || 'Product'} image ${index + 1}`,
-      isPrimary: typeof image === 'object' && image.isPrimary === true,
+      isPrimary:
+        typeof image === 'object' && image.isPrimary === true,
       sortOrder:
-        typeof image === 'object' ? Number(image.sortOrder ?? index) : index,
+        typeof image === 'object'
+          ? Number(image.sortOrder ?? index)
+          : index,
       view: 'gallery',
     });
   });
 
   // Primary image fallback
   const primaryUrl =
-    getImageUrl(product?.primaryImage) || getImageUrl(product?.image);
+    getImageUrl(product?.primaryImage) ||
+    getImageUrl(product?.image);
 
-  if (primaryUrl && !images.some((image) => image.url === primaryUrl)) {
+  if (
+    primaryUrl &&
+    !images.some((image) => image.url === primaryUrl)
+  ) {
     images.push({
       url: primaryUrl,
       alt: `${product?.name || 'Product'} primary image`,
@@ -107,7 +124,10 @@ function getProductImages(product, color) {
   // Side image fallback
   const sideUrl = getImageUrl(product?.sideImage);
 
-  if (sideUrl && !images.some((image) => image.url === sideUrl)) {
+  if (
+    sideUrl &&
+    !images.some((image) => image.url === sideUrl)
+  ) {
     images.push({
       url: sideUrl,
       alt: `${product?.name || 'Product'} side image`,
@@ -119,10 +139,12 @@ function getProductImages(product, color) {
 
   // Remove duplicate URLs
   const uniqueImages = [
-    ...new Map(images.map((image) => [image.url, image])).values(),
+    ...new Map(
+      images.map((image) => [image.url, image])
+    ).values(),
   ];
 
-  // Primary image first, then remaining images by sort order
+  // Primary image first
   uniqueImages.sort((a, b) => {
     if (a.isPrimary && !b.isPrimary) return -1;
     if (!a.isPrimary && b.isPrimary) return 1;
@@ -133,9 +155,7 @@ function getProductImages(product, color) {
   return uniqueImages;
 }
 
-// =====================================
 // SIZE NORMALIZER
-// =====================================
 
 function normalizeSizes(values, fallback) {
   if (!Array.isArray(values) || values.length === 0) {
@@ -143,17 +163,19 @@ function normalizeSizes(values, fallback) {
   }
 
   return values
-    .map((size) => (typeof size === 'string' ? size : size?.name))
+    .map((size) =>
+      typeof size === 'string' ? size : size?.name
+    )
     .filter((size) => fallback.includes(size));
 }
 
-// =====================================
 // CART
-// =====================================
 
 function readCart() {
   try {
-    const saved = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+    const saved = JSON.parse(
+      localStorage.getItem(CART_KEY) || '[]'
+    );
 
     return Array.isArray(saved) ? saved : [];
   } catch {
@@ -161,9 +183,7 @@ function readCart() {
   }
 }
 
-// =====================================
 // PRODUCT DETAILS
-// =====================================
 
 export default function ProductDetails() {
   const { slug } = useParams();
@@ -172,7 +192,8 @@ export default function ProductDetails() {
 
   const [selectedColor, setSelectedColor] = useState(0);
   const [selectedSize, setSelectedSize] = useState('');
-  const [selectedBottomSize, setSelectedBottomSize] = useState('');
+  const [selectedBottomSize, setSelectedBottomSize] =
+    useState('');
 
   const [quantity, setQuantity] = useState(1);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -185,9 +206,7 @@ export default function ProductDetails() {
 
   const touchStartX = useRef(null);
 
-  // =====================================
   // LOAD PRODUCT
-  // =====================================
 
   useEffect(() => {
     let ignore = false;
@@ -201,7 +220,9 @@ export default function ProductDetails() {
         setAdded(false);
         setNotice('');
 
-        const data = await api(`/products/${encodeURIComponent(slug)}`);
+        const data = await api(
+          `/products/${encodeURIComponent(slug)}`
+        );
 
         const item = data.product || data.item || data;
 
@@ -217,7 +238,9 @@ export default function ProductDetails() {
           const firstSize = item.sizes?.[0];
 
           setSelectedSize(
-            typeof firstSize === 'string' ? firstSize : firstSize?.name || ''
+            typeof firstSize === 'string'
+              ? firstSize
+              : firstSize?.name || ''
           );
 
           const firstBottomSize = item.bottomSizes?.[0];
@@ -230,7 +253,9 @@ export default function ProductDetails() {
         }
       } catch (err) {
         if (!ignore) {
-          setError(err.message || 'Unable to load product.');
+          setError(
+            err.message || 'Unable to load product.'
+          );
         }
       } finally {
         if (!ignore) {
@@ -251,15 +276,14 @@ export default function ProductDetails() {
     };
   }, [slug]);
 
-  // =====================================
   // PRODUCT DATA
-  // =====================================
 
   const colors = product?.colors || [];
   const currentColor = colors[selectedColor] || colors[0];
 
   const isCordSet =
-    product?.type === 'cord-set' || product?.category === 'cord-set';
+    product?.type === 'cord-set' ||
+    product?.category === 'cord-set';
 
   const isBottomProduct = [
     'lower-trackpants',
@@ -280,51 +304,69 @@ export default function ProductDetails() {
   const bottomSizes = useMemo(() => {
     if (!product || !isCordSet) return [];
 
-    return normalizeSizes(product.bottomSizes, BOTTOM_SIZES);
+    return normalizeSizes(
+      product.bottomSizes,
+      BOTTOM_SIZES
+    );
   }, [product, isCordSet]);
 
-  // =====================================
   // ALL PRODUCT IMAGES
-  // =====================================
 
   const images = useMemo(() => {
     return getProductImages(product, currentColor);
   }, [product, currentColor]);
 
-  const availableImages = images.filter((image) => !failedImages[image.url]);
+  const availableImages = images.filter(
+    (image) => !failedImages[image.url]
+  );
 
   const currentImage =
-    availableImages[activeImageIndex]?.url || availableImages[0]?.url || '';
+    availableImages[activeImageIndex]?.url ||
+    availableImages[0]?.url ||
+    '';
 
-  // =====================================
   // PRICE
-  // =====================================
 
-  const basePrice = Number(product?.pricePerPiece || product?.price || 0);
-  const discountPrice = Number(product?.discountPrice || 0);
+  const basePrice = Number(
+    product?.pricePerPiece || product?.price || 0
+  );
+
+  const discountPrice = Number(
+    product?.discountPrice || 0
+  );
 
   const hasDiscount =
-    basePrice > 0 && discountPrice > 0 && discountPrice < basePrice;
+    basePrice > 0 &&
+    discountPrice > 0 &&
+    discountPrice < basePrice;
 
-  const finalPrice = hasDiscount ? discountPrice : basePrice;
+  const finalPrice = hasDiscount
+    ? discountPrice
+    : basePrice;
 
   const discountPercentage = hasDiscount
-    ? Math.round(((basePrice - discountPrice) / basePrice) * 100)
+    ? Math.round(
+        ((basePrice - discountPrice) / basePrice) * 100
+      )
     : 0;
 
-  // =====================================
   // QUANTITY AND STOCK
-  // =====================================
 
-  const minimumQuantity = Math.max(1, Number(product?.moq || 1));
+  const minimumQuantity = Math.max(
+    1,
+    Number(product?.moq || 1)
+  );
 
   const availableStock = Number(product?.stock);
 
-  const hasStockLimit = product?.stock !== undefined && product?.stock !== null;
+  const hasStockLimit =
+    product?.stock !== undefined &&
+    product?.stock !== null;
 
   const outOfStock =
     hasStockLimit &&
-    (!Number.isFinite(availableStock) || availableStock < minimumQuantity);
+    (!Number.isFinite(availableStock) ||
+      availableStock < minimumQuantity);
 
   useEffect(() => {
     if (product) {
@@ -332,14 +374,18 @@ export default function ProductDetails() {
     }
   }, [product, minimumQuantity]);
 
-  // Clear the warning message when the person changes any option
+  // Clear warning when options change
+
   useEffect(() => {
     setNotice('');
-  }, [selectedColor, selectedSize, selectedBottomSize, quantity]);
+  }, [
+    selectedColor,
+    selectedSize,
+    selectedBottomSize,
+    quantity,
+  ]);
 
-  // =====================================
   // ADDED MESSAGE TIMER
-  // =====================================
 
   useEffect(() => {
     if (!added) return undefined;
@@ -351,9 +397,7 @@ export default function ProductDetails() {
     return () => clearTimeout(timer);
   }, [added]);
 
-  // =====================================
   // IMAGE EVENTS
-  // =====================================
 
   function handleImageError(imageUrl) {
     setFailedImages((previous) => ({
@@ -377,7 +421,9 @@ export default function ProductDetails() {
 
     if (total < 2) return;
 
-    setActiveImageIndex((current) => (current + step + total) % total);
+    setActiveImageIndex(
+      (current) => (current + step + total) % total
+    );
   }
 
   function handleTouchStart(event) {
@@ -387,7 +433,9 @@ export default function ProductDetails() {
   function handleTouchEnd(event) {
     if (touchStartX.current === null) return;
 
-    const delta = event.changedTouches[0].clientX - touchStartX.current;
+    const delta =
+      event.changedTouches[0].clientX -
+      touchStartX.current;
 
     if (Math.abs(delta) > SWIPE_DISTANCE) {
       changeImage(delta < 0 ? 1 : -1);
@@ -396,13 +444,13 @@ export default function ProductDetails() {
     touchStartX.current = null;
   }
 
-  // =====================================
   // ADD TO CART
-  // =====================================
 
   function addToCart() {
     if (outOfStock) {
-      setNotice('This product is currently out of stock.');
+      setNotice(
+        'This product is currently out of stock.'
+      );
       return;
     }
 
@@ -418,25 +466,35 @@ export default function ProductDetails() {
 
     if (
       isCordSet &&
-      (!selectedBottomSize || !bottomSizes.includes(selectedBottomSize))
+      (!selectedBottomSize ||
+        !bottomSizes.includes(selectedBottomSize))
     ) {
       setNotice('Please select a valid bottom size.');
       return;
     }
 
-    if (hasStockLimit && quantity > availableStock) {
-      setNotice(`Only ${availableStock} pieces are available.`);
+    if (
+      hasStockLimit &&
+      quantity > availableStock
+    ) {
+      setNotice(
+        `Only ${availableStock} pieces are available.`
+      );
       return;
     }
 
     const productId = product._id || product.id;
 
     if (!productId) {
-      setNotice('Product information is incomplete. Please try again.');
+      setNotice(
+        'Product information is incomplete. Please try again.'
+      );
       return;
     }
 
-    const sizeBreakup = Object.fromEntries(ALL_SIZES.map((size) => [size, 0]));
+    const sizeBreakup = Object.fromEntries(
+      ALL_SIZES.map((size) => [size, 0])
+    );
 
     sizeBreakup[selectedSize] = quantity;
 
@@ -449,17 +507,14 @@ export default function ProductDetails() {
       name: product.name,
       slug: product.slug,
       category: product.category,
-
-      price: Number(product.pricePerPiece || product.price || 0),
-
+      price: Number(
+        product.pricePerPiece || product.price || 0
+      ),
       image: currentImage,
-
       color: currentColor.name,
       colorSlug: currentColor.slug,
-
       size: selectedSize,
       pairSize: isCordSet ? selectedBottomSize : '',
-
       sizeBreakup,
       quantity,
       moq: minimumQuantity,
@@ -471,7 +526,8 @@ export default function ProductDetails() {
 
       const existingIndex = cart.findIndex(
         (item) =>
-          String(item.productId) === String(cartItem.productId) &&
+          String(item.productId) ===
+            String(cartItem.productId) &&
           item.colorSlug === cartItem.colorSlug &&
           item.size === cartItem.size &&
           (item.pairSize || '') === cartItem.pairSize
@@ -479,24 +535,35 @@ export default function ProductDetails() {
 
       const updatedQuantity =
         existingIndex >= 0
-          ? Number(cart[existingIndex].quantity || 0) + quantity
+          ? Number(
+              cart[existingIndex].quantity || 0
+            ) + quantity
           : quantity;
 
-      if (hasStockLimit && updatedQuantity > availableStock) {
-        setNotice(`Only ${availableStock} pieces are available in total.`);
+      if (
+        hasStockLimit &&
+        updatedQuantity > availableStock
+      ) {
+        setNotice(
+          `Only ${availableStock} pieces are available in total.`
+        );
         return;
       }
 
       if (existingIndex >= 0) {
         const updatedBreakup = {
-          ...Object.fromEntries(ALL_SIZES.map((size) => [size, 0])),
+          ...Object.fromEntries(
+            ALL_SIZES.map((size) => [size, 0])
+          ),
           ...(cart[existingIndex].sizeBreakup || {}),
         };
 
-        updatedBreakup[selectedSize] = updatedQuantity;
+        updatedBreakup[selectedSize] =
+          updatedQuantity;
 
         if (isCordSet) {
-          updatedBreakup[selectedBottomSize] = updatedQuantity;
+          updatedBreakup[selectedBottomSize] =
+            updatedQuantity;
         }
 
         cart[existingIndex] = {
@@ -510,34 +577,86 @@ export default function ProductDetails() {
         cart.push(cartItem);
       }
 
-      localStorage.setItem(CART_KEY, JSON.stringify(cart));
+      localStorage.setItem(
+        CART_KEY,
+        JSON.stringify(cart)
+      );
 
-      window.dispatchEvent(new Event('cart-updated'));
+      window.dispatchEvent(
+        new Event('cart-updated')
+      );
 
       setNotice('');
       setAdded(true);
     } catch {
-      setNotice('Unable to add product to cart. Please try again.');
+      setNotice(
+        'Unable to add product to cart. Please try again.'
+      );
     }
   }
 
-  // =====================================
+  // SEO IMAGE
+
+  const seoImage =
+    product?.primaryImage?.url ||
+    (typeof product?.primaryImage === 'string'
+      ? product.primaryImage
+      : '') ||
+    product?.images?.find(
+      (item) => item?.isPrimary
+    )?.url ||
+    product?.images?.find(
+      (item) => item?.url
+    )?.url ||
+    product?.image ||
+    '';
+
   // LOADING
-  // =====================================
 
   if (loading) {
     return (
-      <main className={styles.page} aria-busy="true">
+      <main
+        className={styles.page}
+        aria-busy="true"
+      >
         <div className={styles.container}>
           <div className={styles.productLayout}>
             <div className={styles.skeletonImage} />
 
             <div className={styles.skeletonDetails}>
-              <div className={styles.skeletonLine} style={{ width: '30%' }} />
-              <div className={styles.skeletonLine} style={{ width: '80%', height: 26 }} />
-              <div className={styles.skeletonLine} style={{ width: '40%' }} />
-              <div className={styles.skeletonLine} style={{ width: '100%', height: 70 }} />
-              <div className={styles.skeletonLine} style={{ width: '60%', height: 44 }} />
+              <div
+                className={styles.skeletonLine}
+                style={{ width: '30%' }}
+              />
+
+              <div
+                className={styles.skeletonLine}
+                style={{
+                  width: '80%',
+                  height: 26,
+                }}
+              />
+
+              <div
+                className={styles.skeletonLine}
+                style={{ width: '40%' }}
+              />
+
+              <div
+                className={styles.skeletonLine}
+                style={{
+                  width: '100%',
+                  height: 70,
+                }}
+              />
+
+              <div
+                className={styles.skeletonLine}
+                style={{
+                  width: '60%',
+                  height: 44,
+                }}
+              />
             </div>
           </div>
         </div>
@@ -545,30 +664,45 @@ export default function ProductDetails() {
     );
   }
 
-  // =====================================
   // ERROR
-  // =====================================
 
   if (error || !product) {
     return (
-      <main className={styles.status}>
-        <h2>Product not found</h2>
-        <p>{error || 'This product is not available.'}</p>
-        <Link to="/shop" className={styles.statusLink}>
-          Back to shop
-        </Link>
-      </main>
+      <>
+        <SEO
+          title="Product Not Found"
+          description="The requested product is currently unavailable at APNA MENS WEAR."
+          path={`/product/${slug || ''}`}
+          noIndex
+        />
+
+        <main className={styles.status}>
+          <h2>Product not found</h2>
+
+          <p>
+            {error || 'This product is not available.'}
+          </p>
+
+          <Link
+            to="/shop"
+            className={styles.statusLink}
+          >
+            Back to shop
+          </Link>
+        </main>
+      </>
     );
   }
 
-  // =====================================
   // MAIN UI
-  // =====================================
 
   const hasThumbs = availableImages.length > 1;
+
   const activeNumber = Math.max(
     1,
-    availableImages.findIndex((image) => image.url === currentImage) + 1
+    availableImages.findIndex(
+      (image) => image.url === currentImage
+    ) + 1
   );
 
   const categoryLabel =
@@ -577,266 +711,402 @@ export default function ProductDetails() {
       : product.category?.name || '';
 
   return (
-    <main className={styles.page}>
-      <div className={styles.container}>
-        <Link to="/shop" className={styles.backLink}>
-          <FiArrowLeft aria-hidden="true" />
-          Back to shop
-        </Link>
+    <>
+      {/* DYNAMIC PRODUCT SEO */}
 
-        <div className={styles.productLayout}>
-          {/* PRODUCT GALLERY */}
+      <SEO
+        title={
+          product.seo?.title ||
+          product.name ||
+          product.title
+        }
+        description={
+          product.seo?.description ||
+          product.description ||
+          `Shop ${product.name || product.title} online at APNA MENS WEAR. Discover premium men's fashion.`
+        }
+        image={seoImage}
+        path={`/product/${product.slug}`}
+      />
 
-          <section
-            className={`${styles.gallery} ${hasThumbs ? styles.withThumbs : ''}`}
-            aria-label="Product images"
+      {/* PRODUCT STRUCTURED DATA */}
+
+      <ProductSEO product={product} />
+
+      {/* BREADCRUMB STRUCTURED DATA */}
+
+      <BreadcrumbSchema
+        items={[
+          {
+            name: 'Home',
+            path: '/',
+          },
+          {
+            name: 'Shop',
+            path: '/shop',
+          },
+          {
+            name: product.name || product.title,
+            path: `/product/${product.slug}`,
+          },
+        ]}
+      />
+
+      <main className={styles.page}>
+        <div className={styles.container}>
+          <Link
+            to="/shop"
+            className={styles.backLink}
           >
-            <div
-              className={styles.mainImage}
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
+            <FiArrowLeft aria-hidden="true" />
+            Back to shop
+          </Link>
+
+          <div className={styles.productLayout}>
+
+            {/* PRODUCT GALLERY */}
+
+            <section
+              className={`${styles.gallery} ${
+                hasThumbs ? styles.withThumbs : ''
+              }`}
+              aria-label="Product images"
             >
-              {currentImage ? (
-                <img
-                  key={`${selectedColor}-${currentImage}`}
-                  src={currentImage}
-                  alt={`${product.name} product image`}
-                  onError={() => handleImageError(currentImage)}
-                />
-              ) : (
-                <div className={styles.placeholder}>Apna Mens Wear</div>
-              )}
+              <div
+                className={styles.mainImage}
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+              >
+                {currentImage ? (
+                  <img
+                    key={`${selectedColor}-${currentImage}`}
+                    src={currentImage}
+                    alt={`${product.name} product image`}
+                    onError={() =>
+                      handleImageError(currentImage)
+                    }
+                  />
+                ) : (
+                  <div className={styles.placeholder}>
+                    Apna Mens Wear
+                  </div>
+                )}
+
+                {hasThumbs && (
+                  <span
+                    className={styles.counter}
+                    aria-hidden="true"
+                  >
+                    {activeNumber} / {availableImages.length}
+                  </span>
+                )}
+              </div>
 
               {hasThumbs && (
-                <span className={styles.counter} aria-hidden="true">
-                  {activeNumber} / {availableImages.length}
+                <div className={styles.thumbnails}>
+                  {availableImages.map(
+                    (image, index) => (
+                      <button
+                        key={`${image.url}-${index}`}
+                        type="button"
+                        className={
+                          currentImage === image.url
+                            ? styles.activeThumb
+                            : ''
+                        }
+                        onClick={() =>
+                          handleImageSelect(index)
+                        }
+                        aria-label={`View product image ${
+                          index + 1
+                        }`}
+                        aria-pressed={
+                          currentImage === image.url
+                        }
+                      >
+                        <img
+                          src={image.url}
+                          alt=""
+                          loading="lazy"
+                          onError={() =>
+                            handleImageError(image.url)
+                          }
+                        />
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* PRODUCT DETAILS */}
+
+            <section className={styles.details}>
+              {categoryLabel && (
+                <span className={styles.category}>
+                  {categoryLabel}
                 </span>
               )}
-            </div>
 
-            {hasThumbs && (
-              <div className={styles.thumbnails}>
-                {availableImages.map((image, index) => (
-                  <button
-                    key={`${image.url}-${index}`}
-                    type="button"
-                    className={
-                      currentImage === image.url ? styles.activeThumb : ''
-                    }
-                    onClick={() => handleImageSelect(index)}
-                    aria-label={`View product image ${index + 1}`}
-                    aria-pressed={currentImage === image.url}
-                  >
-                    <img
-                      src={image.url}
-                      alt=""
-                      loading="lazy"
-                      onError={() => handleImageError(image.url)}
-                    />
-                  </button>
-                ))}
+              <h1>{product.name || product.title}</h1>
+
+              <div className={styles.priceRow}>
+                <strong>
+                  {formatPrice(finalPrice)}
+                </strong>
+
+                {hasDiscount && (
+                  <>
+                    <del>
+                      {formatPrice(basePrice)}
+                    </del>
+
+                    <span className={styles.off}>
+                      {discountPercentage}% off
+                    </span>
+                  </>
+                )}
+
+                <span className={styles.perPiece}>
+                  per piece
+                </span>
               </div>
-            )}
-          </section>
 
-          {/* PRODUCT DETAILS */}
+              {(product.description || product.fabric) && (
+                <div className={styles.about}>
+                  {product.description && (
+                    <p>{product.description}</p>
+                  )}
 
-          <section className={styles.details}>
-            {categoryLabel && (
-              <span className={styles.category}>{categoryLabel}</span>
-            )}
-
-            <h1>{product.name}</h1>
-
-            <div className={styles.priceRow}>
-              <strong>{formatPrice(finalPrice)}</strong>
-
-              {hasDiscount && (
-                <>
-                  <del>{formatPrice(basePrice)}</del>
-                  <span className={styles.off}>{discountPercentage}% off</span>
-                </>
+                  {product.fabric && (
+                    <p className={styles.fabric}>
+                      Fabric <strong>{product.fabric}</strong>
+                    </p>
+                  )}
+                </div>
               )}
 
-              <span className={styles.perPiece}>per piece</span>
-            </div>
+              {/* COLORS */}
 
-            {(product.description || product.fabric) && (
-              <div className={styles.about}>
-                {product.description && <p>{product.description}</p>}
+              {colors.length > 0 && (
+                <div className={styles.optionGroup}>
+                  <h3>
+                    Colour
+                    <span>{currentColor?.name}</span>
+                  </h3>
 
-                {product.fabric && (
-                  <p className={styles.fabric}>
-                    Fabric <strong>{product.fabric}</strong>
+                  <div className={styles.colorOptions}>
+                    {colors.map((color, index) => (
+                      <button
+                        key={
+                          color.slug ||
+                          color.name ||
+                          index
+                        }
+                        type="button"
+                        className={
+                          selectedColor === index
+                            ? styles.activeColor
+                            : ''
+                        }
+                        onClick={() =>
+                          handleColorChange(index)
+                        }
+                        title={color.name}
+                        aria-label={`Select ${color.name} colour`}
+                        aria-pressed={
+                          selectedColor === index
+                        }
+                      >
+                        <span
+                          style={{
+                            backgroundColor:
+                              color.hex || '#cccccc',
+                          }}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* UPPER SIZE */}
+
+              {sizes.length > 0 && (
+                <div className={styles.optionGroup}>
+                  <h3>
+                    {isCordSet ? 'Upper size' : 'Size'}
+                  </h3>
+
+                  <div className={styles.sizeOptions}>
+                    {sizes.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        className={
+                          selectedSize === size
+                            ? styles.activeSize
+                            : ''
+                        }
+                        onClick={() =>
+                          setSelectedSize(size)
+                        }
+                        aria-pressed={
+                          selectedSize === size
+                        }
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* CORD SET BOTTOM SIZE */}
+
+              {isCordSet && (
+                <div className={styles.optionGroup}>
+                  <h3>Bottom size</h3>
+
+                  <div className={styles.sizeOptions}>
+                    {bottomSizes.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        className={
+                          selectedBottomSize === size
+                            ? styles.activeSize
+                            : ''
+                        }
+                        onClick={() =>
+                          setSelectedBottomSize(size)
+                        }
+                        aria-pressed={
+                          selectedBottomSize === size
+                        }
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* QUANTITY */}
+
+              <div className={styles.optionGroup}>
+                <h3>Quantity</h3>
+
+                <div className={styles.quantityControl}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQuantity((value) =>
+                        Math.max(
+                          minimumQuantity,
+                          value - 1
+                        )
+                      )
+                    }
+                    disabled={
+                      quantity <= minimumQuantity
+                    }
+                    aria-label="Decrease quantity"
+                  >
+                    <FiMinus aria-hidden="true" />
+                  </button>
+
+                  <span aria-live="polite">
+                    {quantity}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQuantity((value) =>
+                        hasStockLimit
+                          ? Math.min(
+                              availableStock,
+                              value + 1
+                            )
+                          : value + 1
+                      )
+                    }
+                    disabled={
+                      hasStockLimit &&
+                      quantity >= availableStock
+                    }
+                    aria-label="Increase quantity"
+                  >
+                    <FiPlus aria-hidden="true" />
+                  </button>
+                </div>
+
+                {(minimumQuantity > 1 ||
+                  hasStockLimit) && (
+                  <p className={styles.moq}>
+                    {minimumQuantity > 1 &&
+                      `Minimum order ${minimumQuantity} pieces`}
+
+                    {minimumQuantity > 1 &&
+                      hasStockLimit &&
+                      '. '}
+
+                    {hasStockLimit &&
+                      `${availableStock} pieces in stock`}
                   </p>
                 )}
               </div>
-            )}
 
-            {/* COLORS */}
+              {/* ADD TO CART */}
 
-            {colors.length > 0 && (
-              <div className={styles.optionGroup}>
-                <h3>
-                  Colour
-                  <span>{currentColor?.name}</span>
-                </h3>
+              <div className={styles.actionBar}>
+                {notice && (
+                  <p
+                    className={styles.notice}
+                    role="alert"
+                  >
+                    {notice}
+                  </p>
+                )}
 
-                <div className={styles.colorOptions}>
-                  {colors.map((color, index) => (
-                    <button
-                      key={color.slug || color.name || index}
-                      type="button"
-                      className={
-                        selectedColor === index ? styles.activeColor : ''
-                      }
-                      onClick={() => handleColorChange(index)}
-                      title={color.name}
-                      aria-label={`Select ${color.name} colour`}
-                      aria-pressed={selectedColor === index}
-                    >
-                      <span
-                        style={{
-                          backgroundColor: color.hex || '#cccccc',
-                        }}
-                      />
-                    </button>
-                  ))}
+                <div className={styles.actionRow}>
+                  <div className={styles.total}>
+                    <span>Total</span>
+
+                    <strong>
+                      {formatPrice(
+                        finalPrice * quantity
+                      )}
+                    </strong>
+                  </div>
+
+                  <button
+                    type="button"
+                    className={styles.addButton}
+                    onClick={addToCart}
+                    disabled={outOfStock}
+                  >
+                    {outOfStock ? (
+                      'Out of stock'
+                    ) : added ? (
+                      <>
+                        <FiCheck aria-hidden="true" />
+                        Added to cart
+                      </>
+                    ) : (
+                      <>
+                        <FiShoppingBag aria-hidden="true" />
+                        Add to cart
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
-            )}
-
-            {/* UPPER SIZE */}
-
-            {sizes.length > 0 && (
-              <div className={styles.optionGroup}>
-                <h3>{isCordSet ? 'Upper size' : 'Size'}</h3>
-
-                <div className={styles.sizeOptions}>
-                  {sizes.map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      className={selectedSize === size ? styles.activeSize : ''}
-                      onClick={() => setSelectedSize(size)}
-                      aria-pressed={selectedSize === size}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* CORD SET BOTTOM SIZE */}
-
-            {isCordSet && (
-              <div className={styles.optionGroup}>
-                <h3>Bottom size</h3>
-
-                <div className={styles.sizeOptions}>
-                  {bottomSizes.map((size) => (
-                    <button
-                      key={size}
-                      type="button"
-                      className={
-                        selectedBottomSize === size ? styles.activeSize : ''
-                      }
-                      onClick={() => setSelectedBottomSize(size)}
-                      aria-pressed={selectedBottomSize === size}
-                    >
-                      {size}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* QUANTITY */}
-
-            <div className={styles.optionGroup}>
-              <h3>Quantity</h3>
-
-              <div className={styles.quantityControl}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setQuantity((value) => Math.max(minimumQuantity, value - 1))
-                  }
-                  disabled={quantity <= minimumQuantity}
-                  aria-label="Decrease quantity"
-                >
-                  <FiMinus aria-hidden="true" />
-                </button>
-
-                <span aria-live="polite">{quantity}</span>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setQuantity((value) =>
-                      hasStockLimit
-                        ? Math.min(availableStock, value + 1)
-                        : value + 1
-                    )
-                  }
-                  disabled={hasStockLimit && quantity >= availableStock}
-                  aria-label="Increase quantity"
-                >
-                  <FiPlus aria-hidden="true" />
-                </button>
-              </div>
-
-              {(minimumQuantity > 1 || hasStockLimit) && (
-                <p className={styles.moq}>
-                  {minimumQuantity > 1 &&
-                    `Minimum order ${minimumQuantity} pieces`}
-                  {minimumQuantity > 1 && hasStockLimit && '. '}
-                  {hasStockLimit && `${availableStock} pieces in stock`}
-                </p>
-              )}
-            </div>
-
-            {/* ADD TO CART (fixed to the bottom on mobile) */}
-
-            <div className={styles.actionBar}>
-              {notice && (
-                <p className={styles.notice} role="alert">
-                  {notice}
-                </p>
-              )}
-
-              <div className={styles.actionRow}>
-                <div className={styles.total}>
-                  <span>Total</span>
-                  <strong>{formatPrice(finalPrice * quantity)}</strong>
-                </div>
-
-                <button
-                  type="button"
-                  className={styles.addButton}
-                  onClick={addToCart}
-                  disabled={outOfStock}
-                >
-                  {outOfStock ? (
-                    'Out of stock'
-                  ) : added ? (
-                    <>
-                      <FiCheck aria-hidden="true" />
-                      Added to cart
-                    </>
-                  ) : (
-                    <>
-                      <FiShoppingBag aria-hidden="true" />
-                      Add to cart
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </section>
+            </section>
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </>
   );
 }

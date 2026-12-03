@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+
 import {
   FiChevronLeft,
   FiChevronRight,
@@ -11,6 +12,8 @@ import {
 
 import { api } from '../../api/client.js';
 import { CATEGORIES } from '../../data/categories.js';
+import SEO from '../../components/SEO/SEO.jsx';
+
 import styles from './Shop.module.css';
 
 const SORT_OPTIONS = [
@@ -21,7 +24,10 @@ const SORT_OPTIONS = [
 
 const PRODUCTS_PER_PAGE = 24;
 
-const VALID_CATEGORIES = ['all', ...CATEGORIES.map((item) => item.slug)];
+const VALID_CATEGORIES = [
+  'all',
+  ...CATEGORIES.map((item) => item.slug),
+];
 
 const formatPrice = (value) =>
   Number(value || 0).toLocaleString('en-IN', {
@@ -31,10 +37,16 @@ const formatPrice = (value) =>
   });
 
 function getPrices(product) {
-  const price = Number(product.pricePerPiece ?? product.price ?? 0);
+  const price = Number(
+    product.pricePerPiece ?? product.price ?? 0
+  );
+
   const discountPrice = Number(product.discountPrice || 0);
 
-  const hasDiscount = price > 0 && discountPrice > 0 && discountPrice < price;
+  const hasDiscount =
+    price > 0 &&
+    discountPrice > 0 &&
+    discountPrice < price;
 
   return {
     price,
@@ -46,7 +58,6 @@ function getPrices(product) {
   };
 }
 
-// Supports current Product model image structure.
 function getProductImage(product) {
   const primaryImage = product.primaryImage;
 
@@ -90,8 +101,11 @@ export default function Shop() {
   const urlSearch = searchParams.get('search') || '';
 
   const [products, setProducts] = useState([]);
+
   const [category, setCategory] = useState(
-    VALID_CATEGORIES.includes(urlCategory) ? urlCategory : 'all'
+    VALID_CATEGORIES.includes(urlCategory)
+      ? urlCategory
+      : 'all'
   );
 
   const [search, setSearch] = useState(urlSearch);
@@ -116,7 +130,7 @@ export default function Shop() {
     setPage(1);
   }, [urlCategory]);
 
-  // Search coming from the navbar (/shop?search=shirt)
+  // Navbar search sync
   useEffect(() => {
     setSearch(urlSearch);
     setPage(1);
@@ -137,22 +151,20 @@ export default function Shop() {
           sort,
         });
 
-        // Backend expects category, not cat.
         if (category !== 'all') {
           params.set('category', category);
         }
 
-        // Backend expects search, not q.
         if (search.trim()) {
           params.set('search', search.trim());
         }
 
-        const data = await api(`/products?${params.toString()}`);
+        const data = await api(
+          `/products?${params.toString()}`
+        );
 
         if (ignore) return;
 
-        // Backend currently returns { products, total, pages }.
-        // items is supported for compatibility with older responses.
         const productList = Array.isArray(data.products)
           ? data.products
           : Array.isArray(data.items)
@@ -161,7 +173,9 @@ export default function Shop() {
 
         setProducts(productList);
         setTotal(Number(data.total || 0));
-        setTotalPages(Math.max(1, Number(data.pages || 1)));
+        setTotalPages(
+          Math.max(1, Number(data.pages || 1))
+        );
 
         setFailedImages({});
       } catch (err) {
@@ -213,8 +227,6 @@ export default function Shop() {
 
   function changePage(nextPage) {
     setPage(nextPage);
-
-    // Pagination is at the bottom, so bring the person back to the top
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -225,212 +237,305 @@ export default function Shop() {
     }));
   }
 
-  const activeCategory = CATEGORIES.find((item) => item.slug === category);
+  const activeCategory = CATEGORIES.find(
+    (item) => item.slug === category
+  );
+
+  const seoTitle = activeCategory
+    ? `${activeCategory.label} Online`
+    : "Men's Clothing Online";
+
+  const seoDescription = activeCategory
+    ? `Shop ${activeCategory.label} online at APNA MENS WEAR. Explore stylish men's fashion at great prices.`
+    : "Shop premium men's T-shirts, shirts, jeans, trousers, hoodies and co-ord sets online at APNA MENS WEAR.";
 
   return (
-    <main className={styles.page}>
-      <div className={styles.container}>
-        <header className={styles.header}>
-          <nav className={styles.breadcrumb} aria-label="Breadcrumb">
-            <Link to="/">Home</Link>
-            <span aria-hidden="true">/</span>
-            <span>Shop</span>
-          </nav>
+    <>
+      <SEO
+        title={seoTitle}
+        description={seoDescription}
+        path="/shop"
+        noIndex={Boolean(search.trim())}
+      />
 
-          <h1>{activeCategory ? activeCategory.label : 'Shop all'}</h1>
-          <p>Browse the full collection.</p>
-        </header>
-
-        <section className={styles.shop}>
-          <div className={styles.search}>
-            <FiSearch aria-hidden="true" className={styles.searchIcon} />
-
-            <input
-              type="search"
-              placeholder="Search products"
-              value={search}
-              onChange={(event) => changeSearch(event.target.value)}
-              aria-label="Search products"
-            />
-
-            {search && (
-              <button
-                type="button"
-                className={styles.clear}
-                onClick={() => changeSearch('')}
-                aria-label="Clear search"
-              >
-                <FiX aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          <nav className={styles.categories} aria-label="Product categories">
-            <button
-              type="button"
-              className={category === 'all' ? styles.selected : ''}
-              aria-pressed={category === 'all'}
-              onClick={() => changeCategory('all')}
+      <main className={styles.page}>
+        <div className={styles.container}>
+          <header className={styles.header}>
+            <nav
+              className={styles.breadcrumb}
+              aria-label="Breadcrumb"
             >
-              All
-            </button>
+              <Link to="/">Home</Link>
+              <span aria-hidden="true">/</span>
+              <span>Shop</span>
+            </nav>
 
-            {CATEGORIES.map((item) => (
+            <h1>
+              {activeCategory
+                ? activeCategory.label
+                : 'Shop all'}
+            </h1>
+
+            <p>Browse the full collection.</p>
+          </header>
+
+          <section className={styles.shop}>
+            <div className={styles.search}>
+              <FiSearch
+                aria-hidden="true"
+                className={styles.searchIcon}
+              />
+
+              <input
+                type="search"
+                placeholder="Search products"
+                value={search}
+                onChange={(event) =>
+                  changeSearch(event.target.value)
+                }
+                aria-label="Search products"
+              />
+
+              {search && (
+                <button
+                  type="button"
+                  className={styles.clear}
+                  onClick={() => changeSearch('')}
+                  aria-label="Clear search"
+                >
+                  <FiX aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <nav
+              className={styles.categories}
+              aria-label="Product categories"
+            >
               <button
                 type="button"
-                key={item.slug}
-                className={category === item.slug ? styles.selected : ''}
-                aria-pressed={category === item.slug}
-                onClick={() => changeCategory(item.slug)}
+                className={
+                  category === 'all' ? styles.selected : ''
+                }
+                aria-pressed={category === 'all'}
+                onClick={() => changeCategory('all')}
               >
-                {item.label}
+                All
               </button>
-            ))}
-          </nav>
 
-          <div className={styles.resultBar}>
-            <span className={styles.count} aria-live="polite">
-              {loading
-                ? 'Loading…'
-                : `${total} ${total === 1 ? 'product' : 'products'}`}
-            </span>
-
-            <label className={styles.sort}>
-              <FiSliders aria-hidden="true" />
-
-              <select
-                value={sort}
-                onChange={(event) => changeSort(event.target.value)}
-                aria-label="Sort products"
-              >
-                {SORT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          {loading ? (
-            <div className={styles.grid} aria-hidden="true">
-              {Array.from({ length: 8 }, (_, index) => (
-                <div className={styles.skeletonCard} key={index}>
-                  <div className={styles.skeletonImage} />
-                  <div className={styles.skeletonShort} />
-                  <div className={styles.skeletonLine} />
-                </div>
+              {CATEGORIES.map((item) => (
+                <button
+                  type="button"
+                  key={item.slug}
+                  className={
+                    category === item.slug
+                      ? styles.selected
+                      : ''
+                  }
+                  aria-pressed={category === item.slug}
+                  onClick={() => changeCategory(item.slug)}
+                >
+                  {item.label}
+                </button>
               ))}
+            </nav>
+
+            <div className={styles.resultBar}>
+              <span
+                className={styles.count}
+                aria-live="polite"
+              >
+                {loading
+                  ? 'Loading…'
+                  : `${total} ${
+                      total === 1 ? 'product' : 'products'
+                    }`}
+              </span>
+
+              <label className={styles.sort}>
+                <FiSliders aria-hidden="true" />
+
+                <select
+                  value={sort}
+                  onChange={(event) =>
+                    changeSort(event.target.value)
+                  }
+                  aria-label="Sort products"
+                >
+                  {SORT_OPTIONS.map((option) => (
+                    <option
+                      key={option.value}
+                      value={option.value}
+                    >
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
-          ) : error ? (
-            <div className={styles.message} role="alert">
-              <h2>Something went wrong</h2>
 
-              <p>{error}</p>
+            {loading ? (
+              <div
+                className={styles.grid}
+                aria-hidden="true"
+              >
+                {Array.from({ length: 8 }, (_, index) => (
+                  <div
+                    className={styles.skeletonCard}
+                    key={index}
+                  >
+                    <div className={styles.skeletonImage} />
+                    <div className={styles.skeletonShort} />
+                    <div className={styles.skeletonLine} />
+                  </div>
+                ))}
+              </div>
+            ) : error ? (
+              <div
+                className={styles.message}
+                role="alert"
+              >
+                <h2>Something went wrong</h2>
 
-              <button type="button" onClick={() => setRetry((value) => value + 1)}>
-                Try again
-              </button>
-            </div>
-          ) : products.length === 0 ? (
-            <div className={styles.message}>
-              <FiShoppingBag aria-hidden="true" className={styles.emptyIcon} />
+                <p>{error}</p>
 
-              <h2>No products found</h2>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRetry((value) => value + 1)
+                  }
+                >
+                  Try again
+                </button>
+              </div>
+            ) : products.length === 0 ? (
+              <div className={styles.message}>
+                <FiShoppingBag
+                  aria-hidden="true"
+                  className={styles.emptyIcon}
+                />
 
-              <p>Try another search or category.</p>
-            </div>
-          ) : (
-            <>
-              <ul className={styles.grid}>
-                {products.map((product) => {
-                  const image = getProductImage(product);
-                  const imageFailed = failedImages[product._id];
-                  const title = product.name || product.title;
-                  const { price, finalPrice, hasDiscount, percentage } =
-                    getPrices(product);
+                <h2>No products found</h2>
 
-                  const categoryLabel = String(
-                    product.category || product.type || ''
-                  ).replaceAll('-', ' ');
+                <p>Try another search or category.</p>
+              </div>
+            ) : (
+              <>
+                <ul className={styles.grid}>
+                  {products.map((product) => {
+                    const image = getProductImage(product);
+                    const imageFailed =
+                      failedImages[product._id];
 
-                  return (
-                    <li key={product._id}>
-                      <Link
-                        to={`/product/${product.slug}`}
-                        className={styles.card}
-                      >
-                        <div className={styles.imageWrap}>
-                          {image && !imageFailed ? (
-                            <img
-                              src={image}
-                              alt={title}
-                              loading="lazy"
-                              onError={() => handleImageError(product._id)}
-                            />
-                          ) : (
-                            <div className={styles.imagePlaceholder}>
-                              Apna Mens Wear
-                            </div>
-                          )}
+                    const title =
+                      product.name || product.title;
 
-                          {hasDiscount && (
-                            <span className={styles.discountBadge}>
-                              {percentage}% off
-                            </span>
-                          )}
-                        </div>
+                    const {
+                      price,
+                      finalPrice,
+                      hasDiscount,
+                      percentage,
+                    } = getPrices(product);
 
-                        <div className={styles.productInfo}>
-                          {categoryLabel && (
-                            <span className={styles.productCategory}>
-                              {categoryLabel}
-                            </span>
-                          )}
+                    const categoryLabel = String(
+                      product.category || product.type || ''
+                    ).replaceAll('-', ' ');
 
-                          <h2>{title}</h2>
+                    return (
+                      <li key={product._id}>
+                        <Link
+                          to={`/product/${product.slug}`}
+                          className={styles.card}
+                        >
+                          <div className={styles.imageWrap}>
+                            {image && !imageFailed ? (
+                              <img
+                                src={image}
+                                alt={title}
+                                loading="lazy"
+                                onError={() =>
+                                  handleImageError(product._id)
+                                }
+                              />
+                            ) : (
+                              <div
+                                className={styles.imagePlaceholder}
+                              >
+                                Apna Mens Wear
+                              </div>
+                            )}
 
-                          <div className={styles.priceRow}>
-                            <strong>{formatPrice(finalPrice)}</strong>
-
-                            {hasDiscount && <del>{formatPrice(price)}</del>}
+                            {hasDiscount && (
+                              <span
+                                className={styles.discountBadge}
+                              >
+                                {percentage}% off
+                              </span>
+                            )}
                           </div>
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
 
-              {totalPages > 1 && (
-                <nav className={styles.pagination} aria-label="Pagination">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => changePage(page - 1)}
+                          <div className={styles.productInfo}>
+                            {categoryLabel && (
+                              <span
+                                className={styles.productCategory}
+                              >
+                                {categoryLabel}
+                              </span>
+                            )}
+
+                            <h2>{title}</h2>
+
+                            <div className={styles.priceRow}>
+                              <strong>
+                                {formatPrice(finalPrice)}
+                              </strong>
+
+                              {hasDiscount && (
+                                <del>
+                                  {formatPrice(price)}
+                                </del>
+                              )}
+                            </div>
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {totalPages > 1 && (
+                  <nav
+                    className={styles.pagination}
+                    aria-label="Pagination"
                   >
-                    <FiChevronLeft aria-hidden="true" />
-                    Previous
-                  </button>
+                    <button
+                      type="button"
+                      disabled={page <= 1}
+                      onClick={() => changePage(page - 1)}
+                    >
+                      <FiChevronLeft aria-hidden="true" />
+                      Previous
+                    </button>
 
-                  <span>
-                    {page} / {totalPages}
-                  </span>
+                    <span>
+                      {page} / {totalPages}
+                    </span>
 
-                  <button
-                    type="button"
-                    disabled={page >= totalPages}
-                    onClick={() => changePage(page + 1)}
-                  >
-                    Next
-                    <FiChevronRight aria-hidden="true" />
-                  </button>
-                </nav>
-              )}
-            </>
-          )}
-        </section>
-      </div>
-    </main>
+                    <button
+                      type="button"
+                      disabled={page >= totalPages}
+                      onClick={() => changePage(page + 1)}
+                    >
+                      Next
+                      <FiChevronRight aria-hidden="true" />
+                    </button>
+                  </nav>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      </main>
+    </>
   );
 }
