@@ -1,3 +1,7 @@
+/* =========================================
+   APNA MENS WEAR - HANGER RAIL
+========================================= */
+
 .wrap {
   position: relative;
   z-index: 2;
@@ -5,10 +9,16 @@
   --slide-by: 85px;
 }
 
+/* =========================================
+   SCROLLER
+========================================= */
+
 .scroller {
+  width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 24px 0 28px;
+
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
@@ -16,6 +26,10 @@
 .scroller::-webkit-scrollbar {
   display: none;
 }
+
+/* =========================================
+   RAIL
+========================================= */
 
 .rail {
   position: relative;
@@ -27,21 +41,34 @@
   width: 100%;
 }
 
+/* =========================================
+   GARMENT ROW
+========================================= */
+
 .row {
   position: relative;
   z-index: 2;
+
   display: flex;
   align-items: flex-start;
   justify-content: center;
+
   gap: 0;
   margin: 0;
   padding: 0 3vw;
+
   list-style: none;
+
   transform: translateY(var(--hook-offset, 0px));
 }
 
+/* =========================================
+   GARMENT CELL
+========================================= */
+
 .cell {
   position: relative;
+
   flex: 0 0 var(--pitch);
   width: var(--pitch);
   height: var(--cloth-h);
@@ -50,6 +77,10 @@
 .activeCell {
   z-index: 10;
 }
+
+/* =========================================
+   SLIDE ANIMATION
+========================================= */
 
 .slider {
   position: relative;
@@ -64,7 +95,7 @@
     )
   );
 
-  transition: transform 1s cubic-bezier(
+  transition: transform 0.9s cubic-bezier(
     0.22,
     0.75,
     0.2,
@@ -78,7 +109,10 @@
   transform: translateX(0);
 }
 
-/* TABLET */
+/* =========================================
+   TABLET
+========================================= */
+
 @media (max-width: 900px) {
   .row {
     justify-content: flex-start;
@@ -86,35 +120,45 @@
   }
 }
 
-/* MOBILE */
+/* =========================================
+   MOBILE
+========================================= */
+
 @media (max-width: 720px) {
   .wrap {
-    --slide-by: 62px;
+    --slide-by: 8px;
+  }
+
+  .scroller {
+    padding: 24px 0 18px;
   }
 
   .row {
     justify-content: flex-start;
-    padding: 0 5vw;
+    padding: 0 2vw;
   }
 
   .slider {
-    transition-duration: 1s;
+    transition-duration: 0.85s;
   }
 }
 
-/* SMALL MOBILE */
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
 @media (max-width: 480px) {
   .wrap {
-    --slide-by: 62px;
+    --slide-by: 6px;
   }
 
   .rail {
-    --pitch: 33vw;
+    --pitch: 31vw;
   }
 
   .row {
     justify-content: flex-start;
-    padding: 0 3.5vw;
+    padding: 0 2vw;
   }
 
   .cell {
@@ -123,11 +167,28 @@
   }
 
   .slider {
-    transition-duration: 1s;
+    transition-duration: 0.85s;
   }
 }
 
-/* ACCESSIBILITY */
+/* =========================================
+   VERY SMALL MOBILE
+========================================= */
+
+@media (max-width: 360px) {
+  .rail {
+    --pitch: 32vw;
+  }
+
+  .row {
+    padding: 0 1vw;
+  }
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
 @media (prefers-reduced-motion: reduce) {
   .slider {
     transition-duration: 0.01s;

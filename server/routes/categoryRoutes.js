@@ -8,6 +8,8 @@ import {
   toggleCategoryStatus,
   deleteCategory,
 } from '../controllers/categoryController.js';
+import { uploadCategoryImage } from '../controllers/categoryController.js';
+import upload from '../middleware/upload.js';
 
 import {
   protect,
@@ -64,6 +66,14 @@ router.delete(
   protect,
   admin,
   deleteCategory
+);
+
+router.post(
+  '/upload-image',
+  protect,
+  admin,
+  upload.single('image'),
+  uploadCategoryImage
 );
 
 export default router;

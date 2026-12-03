@@ -1,3 +1,7 @@
+/* =========================================
+   APNA 3D DISPLAY PLATFORM
+========================================= */
+
 .platform {
   position: absolute;
   left: 50%;
@@ -7,6 +11,7 @@
   aspect-ratio: 1400 / 290;
 
   transform: translateX(-50%);
+
   pointer-events: none;
   z-index: 1;
 
@@ -33,26 +38,47 @@
   height: 100%;
 }
 
-/* TABLET */
+/* =========================================
+   TABLET
+========================================= */
+
 @media (max-width: 1024px) {
   .platform {
     width: var(--plat-w, 110vw);
   }
 }
 
-/* MOBILE */
+/* =========================================
+   MOBILE
+========================================= */
+
 @media (max-width: 720px) {
   .platform {
-    bottom: 285px;
-    width: 125vw;
+    /* Home.module.css ki position follow karega */
+    bottom: var(--plat-bottom, 135px);
+
+    width: var(--plat-w, 125vw);
     max-width: none;
   }
 }
 
-/* SMALL MOBILE */
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
 @media (max-width: 380px) {
   .platform {
-    bottom: 270px;
-    width: 130vw;
+    bottom: var(--plat-bottom, 125px);
+    width: var(--plat-w, 130vw);
+  }
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .platform {
+    transition: none;
   }
 }

@@ -18,6 +18,7 @@
   position: relative;
   width: 100%;
   min-height: 100vh;
+
   min-height: max(
     100svh,
     calc(
@@ -58,7 +59,6 @@
 
 .title {
   margin: 0;
-
   color: #111;
 
   font-family: 'DM Sans', sans-serif;
@@ -126,7 +126,7 @@
 }
 
 /* =========================================
-   HOME CONTENT SECTIONS
+   HOME CONTENT
 ========================================= */
 
 .homeSections {
@@ -170,41 +170,31 @@
   }
 
   .hero {
-    /*
-      Compact hero height.
-      Desktop ki calculated height mobile par apply nahi hogi.
-    */
-    height: clamp(620px, 72svh, 700px);
+    height: clamp(520px, 68svh, 590px);
     min-height: 0;
-    max-height: 700px;
+    max-height: 590px;
 
-    /*
-      Hanger positioning
-    */
-    --rail-top: 95px;
-    --rail-block: 270px;
+    /* HANGER POSITION */
+
+    --rail-top: 112px;
+    --rail-block: 260px;
 
     --cloth-h: 255px;
     --pitch: 82px;
     --slide-by: 42px;
     --hook-offset: 0px;
 
-    /*
-      Platform positioning
-    */
-    --plat-bottom: 175px;
-    --plat-h: 115px;
+    /* PLATFORM POSITION */
+
+    --plat-bottom: 135px;
+    --plat-h: 105px;
     --plat-w: 125vw;
   }
 
   .caption {
     left: 0;
     right: 0;
-
-    /*
-      Heading and button move closer to clothes.
-    */
-    bottom: 78px;
+    bottom: 58px;
 
     gap: 9px;
     padding: 0 12px;
@@ -212,10 +202,8 @@
 
   .title {
     max-width: 95%;
-
     font-size: clamp(13px, 3.8vw, 16px);
     line-height: 1.25;
-
     letter-spacing: 0.035em;
   }
 
@@ -225,7 +213,6 @@
 
     font-size: 12px;
     letter-spacing: 0.04em;
-
     gap: 6px;
   }
 
@@ -241,22 +228,22 @@
 
 @media (max-width: 380px) {
   .hero {
-    height: 650px;
+    height: 550px;
     min-height: 0;
 
-    --rail-top: 90px;
-    --rail-block: 255px;
+    --rail-top: 105px;
+    --rail-block: 250px;
 
     --cloth-h: 245px;
     --pitch: 76px;
 
-    --plat-bottom: 165px;
-    --plat-h: 105px;
+    --plat-bottom: 125px;
+    --plat-h: 100px;
     --plat-w: 130vw;
   }
 
   .caption {
-    bottom: 72px;
+    bottom: 54px;
     gap: 8px;
   }
 
@@ -272,7 +259,7 @@
 }
 
 /* =========================================
-   DESKTOP SPACING
+   DESKTOP - UNCHANGED
 ========================================= */
 
 @media (min-width: 721px) {

@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Upload, ImagePlus, X } from 'lucide-react';
+
 import styles from './CategoryManager.module.css';
 
 const API_URL = import.meta.env.VITE_API_URL.replace(/\/$/, '');
@@ -15,16 +17,29 @@ export default function CategoryManager() {
   const [categories, setCategories] = useState([]);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const fileInputRef = useRef(null);
 
   const getHeaders = () => {
     const token = localStorage.getItem('token');
 
     return {
       'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+  };
+
+  const getUploadHeaders = () => {
+    const token = localStorage.getItem('token');
+
+    return {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
   };
@@ -71,9 +86,79 @@ export default function CategoryManager() {
     }));
   };
 
+  // ---------------------------------
+  // UPLOAD CATEGORY IMAGE
+  // ---------------------------------
+
+  const handleImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+
+    event.target.value = '';
+
+    if (!file) return;
+
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError('Sirf JPG, PNG aur WebP images upload karein.');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image maximum 5 MB ki honi chahiye.');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    setUploadingImage(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const response = await fetch(
+        `${API_URL}/categories/upload-image`,
+        {
+          method: 'POST',
+          headers: getUploadHeaders(),
+          credentials: 'include',
+          body: formData,
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Image upload nahi hui.');
+      }
+
+      if (!data.image) {
+        throw new Error('Cloudinary image URL receive nahi hua.');
+      }
+
+      setForm((previous) => ({
+        ...previous,
+        image: data.image,
+      }));
+
+      setSuccess('Category image Cloudinary par upload ho gayi.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   const resetForm = () => {
     setForm(emptyForm);
     setEditingId(null);
+    setError('');
+    setSuccess('');
   };
 
   const handleEdit = (category) => {
@@ -89,11 +174,24 @@ export default function CategoryManager() {
 
     setSuccess('');
     setError('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    });
   };
+
+  // ---------------------------------
+  // CREATE / UPDATE CATEGORY
+  // ---------------------------------
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (uploadingImage) {
+      setError('Image upload complete hone ka wait karein.');
+      return;
+    }
 
     setSaving(true);
     setError('');
@@ -132,6 +230,10 @@ export default function CategoryManager() {
     }
   };
 
+  // ---------------------------------
+  // ACTIVATE / DEACTIVATE
+  // ---------------------------------
+
   const handleStatus = async (category) => {
     try {
       setError('');
@@ -161,6 +263,10 @@ export default function CategoryManager() {
       setError(err.message);
     }
   };
+
+  // ---------------------------------
+  // DELETE CATEGORY
+  // ---------------------------------
 
   const handleDelete = async (category) => {
     const confirmed = window.confirm(
@@ -251,27 +357,76 @@ export default function CategoryManager() {
             />
           </label>
 
-          <label>
-            Category Image URL
-            <input
-              name="image"
-              value={form.image}
-              onChange={handleChange}
-              placeholder="https://example.com/image.jpg"
-            />
-          </label>
+          {/* CATEGORY IMAGE UPLOAD */}
 
-          {form.image && (
-            <div className={styles.imagePreview}>
-              <img
-                src={form.image}
-                alt="Category preview"
-                onError={(event) => {
-                  event.currentTarget.style.display = 'none';
-                }}
+          <div className={styles.imageUploadSection}>
+            <label>Category Image</label>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleImageUpload}
+              style={{ display: 'none' }}
+            />
+
+            <button
+              type="button"
+              className={styles.saveButton}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploadingImage}
+            >
+              {uploadingImage ? (
+                'Uploading Image...'
+              ) : (
+                <>
+                  <Upload size={17} />
+                  Upload from Desktop
+                </>
+              )}
+            </button>
+
+            <small>
+              PNG, JPG, WebP · Maximum 5 MB
+            </small>
+
+            <label>
+              Or Add Image URL
+              <input
+                name="image"
+                type="url"
+                value={form.image}
+                onChange={handleChange}
+                placeholder="https://example.com/image.png"
               />
-            </div>
-          )}
+            </label>
+
+            {form.image && (
+              <div className={styles.imagePreview}>
+                <img
+                  src={form.image}
+                  alt="Category preview"
+                  onError={(event) => {
+                    event.currentTarget.style.display = 'none';
+                  }}
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((previous) => ({
+                      ...previous,
+                      image: '',
+                    }))
+                  }
+                  aria-label="Remove category image"
+                  title="Remove image"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            )}
+          </div>
 
           <label>
             Display Order
@@ -297,7 +452,7 @@ export default function CategoryManager() {
           <button
             type="submit"
             className={styles.saveButton}
-            disabled={saving}
+            disabled={saving || uploadingImage}
           >
             {saving
               ? 'Saving...'
@@ -307,9 +462,12 @@ export default function CategoryManager() {
           </button>
         </form>
 
+        {/* CATEGORY LIST */}
+
         <div className={styles.list}>
           <div className={styles.listHeader}>
             <h2>All Categories</h2>
+
             <button onClick={loadCategories} type="button">
               Refresh ↻
             </button>

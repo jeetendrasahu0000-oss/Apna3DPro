@@ -35,8 +35,10 @@ app.set('trust proxy', 1);
 // ======================================
 
 const allowedOrigins = [
-  'https://apnamenswear.shop',
+ 'https://apnamenswear.shop',
   'https://www.apnamenswear.shop',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
 
   ...(process.env.CLIENT_URL || '')
     .split(',')

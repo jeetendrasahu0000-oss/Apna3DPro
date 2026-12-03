@@ -5,6 +5,7 @@ import Subcategory from '../models/Subcategory.js';
 
 import HttpError from '../utils/httpError.js';
 import asyncHandler from '../utils/asyncHandler.js';
+import { uploadBuffer } from '../config/cloudinary.js';
 
 const createSlug = (value = '') => {
   return String(value)
@@ -276,5 +277,40 @@ export const deleteCategory = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: 'Category deleted successfully',
+  });
+});
+
+// ---------------------------------------------
+// UPLOAD CATEGORY IMAGE
+// ---------------------------------------------
+
+export const uploadCategoryImage = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    throw new HttpError(400, 'Please select an image.');
+  }
+
+  const allowedTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+  ];
+
+  if (!allowedTypes.includes(req.file.mimetype)) {
+    throw new HttpError(400, 'Only JPG, PNG and WebP images are allowed.');
+  }
+
+  if (req.file.size > 5 * 1024 * 1024) {
+    throw new HttpError(400, 'Image must be below 5 MB.');
+  }
+
+  const result = await uploadBuffer(
+    req.file.buffer,
+    'apna-mens-wear/categories'
+  );
+
+  res.status(200).json({
+    success: true,
+    message: 'Category image uploaded successfully.',
+    image: result.secure_url,
   });
 });

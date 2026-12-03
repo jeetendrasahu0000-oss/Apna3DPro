@@ -1,16 +1,12 @@
-/*
-  Palette
-  ink      #1d2521  (text)
-  muted    #6b7570  (secondary text)
-  moss     #2f4a3c  (accent / hover)
-  stone    #e9ecea  (image backdrop)
-  line     #dfe3e0  (borders)
-*/
+/* =========================================
+   APNA 3D CATEGORY CAROUSEL
+========================================= */
 
 .section {
   width: 100%;
-  padding: 44px 5% 48px;
-  background: #fff;
+  padding: 48px 5% 42px;
+  background: transparent;
+  overflow: hidden;
   font-family: 'DM Sans', sans-serif;
 }
 
@@ -20,317 +16,528 @@
   margin: 0 auto;
 }
 
-/* HEADING */
+/* =========================================
+   HEADING
+========================================= */
 
 .heading {
   display: flex;
-  align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #dfe3e0;
+  align-items: flex-end;
+  gap: 20px;
+  padding-bottom: 18px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(29, 37, 33, 0.12);
+}
+
+.eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  color: #718078;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
 }
 
 .heading h2 {
   margin: 0;
   color: #1d2521;
   font-family: 'Playfair Display', serif;
-  font-size: clamp(24px, 2.6vw, 32px);
+  font-size: clamp(25px, 3vw, 34px);
   font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 .heading p {
-  margin: 6px 0 0;
-  color: #6b7570;
+  margin: 7px 0 0;
+  color: #727b75;
   font-size: 13px;
-  line-height: 1.5;
 }
 
 .viewAll {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  padding-bottom: 2px;
-  border-bottom: 1.5px solid #2f4a3c;
+  gap: 7px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #2f4a3c;
   color: #2f4a3c;
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
-  transition: gap 0.2s ease, color 0.2s ease;
-}
-
-.viewAllIcon {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
+  white-space: nowrap;
+  transition: gap 0.3s ease;
 }
 
 .viewAll:hover {
-  gap: 10px;
-  color: #1d2521;
-  border-color: #1d2521;
+  gap: 12px;
 }
 
-.viewAll:focus-visible,
-.link:focus-visible {
-  outline: 2px solid #2f4a3c;
-  outline-offset: 4px;
-  border-radius: 6px;
+/* =========================================
+   CAROUSEL
+========================================= */
+
+.carousel {
+  position: relative;
+  width: 100%;
 }
 
-/* RAIL */
-
-.rail {
+.stage {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 28px 22px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  height: 390px;
+
+  perspective: 1200px;
+  transform-style: preserve-3d;
+  overflow: hidden;
 }
 
-.item {
-  width: 164px;
-  flex: 0 0 auto;
+/* =========================================
+   CARDS
+========================================= */
+
+.card {
+  --card-width: clamp(155px, 20vw, 245px);
+
+  position: absolute;
+  top: 50%;
+  left: 50%;
+
+  width: var(--card-width);
+
+  transform:
+    translate(
+      calc(-50% + var(--offset) * clamp(125px, 19vw, 225px)),
+      -50%
+    )
+    scale(calc(1 - var(--depth) * 0.12))
+    translateZ(calc(var(--depth) * -100px));
+
+  opacity: 0.55;
+  z-index: calc(10 - var(--depth));
+
+  filter: blur(2px);
+
+  transition:
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.8s ease,
+    filter 0.8s ease;
+
+  transform-style: preserve-3d;
 }
 
-.link {
+.activeCard {
+  z-index: 20;
+  opacity: 1;
+  filter: blur(0);
+}
+
+/* Side cards */
+
+.sideCard {
+  opacity: 0.7;
+  filter: blur(1.5px);
+}
+
+/* Far cards */
+
+.farCard {
+  opacity: 0.35;
+  filter: blur(3px);
+}
+
+/* =========================================
+   CARD LINK
+========================================= */
+
+.cardLink {
   display: block;
+  width: 100%;
   color: inherit;
   text-decoration: none;
+  outline: none;
 }
 
-/* ARCH IMAGE */
+/* =========================================
+   IMAGE STAGE
+========================================= */
 
-.arch {
+.imageStage {
   position: relative;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
   width: 100%;
-  aspect-ratio: 3 / 4;
-  overflow: hidden;
+  height: 290px;
+
   isolation: isolate;
-  border-radius: 999px 999px 12px 12px;
-  background: #e9ecea;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  background: transparent;
 }
 
-.image {
+/* Soft blurred background glow */
+
+.imageGlow {
+  position: absolute;
+  width: 72%;
+  height: 65%;
+
+  left: 14%;
+  top: 18%;
+
+  border-radius: 50%;
+
+  background: rgba(47, 74, 60, 0.10);
+
+  filter: blur(38px);
+  opacity: 0;
+
+  z-index: -1;
+
+  transition:
+    opacity 0.8s ease,
+    transform 0.8s ease;
+}
+
+.activeCard .imageGlow {
+  opacity: 1;
+  transform: scale(1.25);
+}
+
+.categoryImage {
   display: block;
+
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center top;
+
+  object-fit: contain;
+  object-position: center;
+
+  background: transparent;
+
+  user-select: none;
+  pointer-events: none;
+
+  filter: drop-shadow(
+    0 12px 14px rgba(0, 0, 0, 0.10)
+  );
+
+  transition:
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.8s ease;
 }
 
-.link:active .arch {
-  transform: scale(0.97);
+/* Center image */
+
+.activeCard .categoryImage {
+  transform: scale(1.12);
+
+  filter: drop-shadow(
+    0 22px 22px rgba(0, 0, 0, 0.18)
+  );
 }
 
-@media (hover: hover) {
-.link:hover .arch {
-  transform: translateY(-4px);
-  box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px #2f4a3c;
+/* Side image */
+
+.sideCard .categoryImage {
+  transform: scale(0.90);
 }
+
+/* Far image */
+
+.farCard .categoryImage {
+  transform: scale(0.82);
 }
+
+/* =========================================
+   PLACEHOLDER
+========================================= */
 
 .placeholder {
   display: grid;
   width: 100%;
   height: 100%;
   place-items: center;
-  background: #2f4a3c;
-  color: #fff;
+
+  border-radius: 18px;
+
+  background: #eef0ee;
+  color: #2f4a3c;
+
   font-family: 'Playfair Display', serif;
-  font-size: 44px;
-  font-weight: 600;
+  font-size: 65px;
 }
 
-/* NAME */
+/* =========================================
+   CATEGORY INFO
+========================================= */
 
-.name {
+.categoryInfo {
   display: flex;
+  justify-content: center;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+
   margin-top: 12px;
-  padding: 0 4px;
-  color: #1d2521;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.3;
+
+  opacity: 0;
+  visibility: hidden;
+
+  transform: translateY(12px);
+
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s ease,
+    visibility 0.5s ease;
 }
 
-.nameText {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.categoryInfo h3 {
+  margin: 0;
+  color: #1d2521;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
   white-space: nowrap;
 }
 
-.arrow {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  color: #6b7570;
-  transition: transform 0.2s ease, color 0.2s ease;
+.activeInfo {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 
-.link:hover .arrow {
+/* Arrow */
+
+.arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 29px;
+  height: 29px;
+
+  flex-shrink: 0;
+
+  border: 1px solid rgba(47, 74, 60, 0.3);
+  border-radius: 50%;
+
   color: #2f4a3c;
+  font-size: 16px;
+
+  transition:
+    background 0.25s ease,
+    color 0.25s ease,
+    transform 0.25s ease;
+}
+
+.activeCard:hover .arrow {
+  background: #2f4a3c;
+  color: #fff;
   transform: translate(2px, -2px);
 }
 
-/* LOADING */
+/* =========================================
+   INDICATORS
+========================================= */
 
-.skeleton {
-  background: linear-gradient(100deg, #eef0ee 20%, #f7f8f7 40%, #eef0ee 60%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s infinite linear;
+.indicators {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 5px;
 }
 
-.skeletonLine {
-  width: 60%;
-  height: 12px;
-  margin: 14px 4px 0;
-  border-radius: 6px;
-  background: #eef0ee;
+.indicator {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+
+  border: none;
+  border-radius: 20px;
+
+  background: #cbd1cc;
+  cursor: pointer;
+
+  transition:
+    width 0.3s ease,
+    background 0.3s ease;
 }
 
-@keyframes shimmer {
-  to {
-    background-position: -200% 0;
-  }
+.activeIndicator {
+  width: 24px;
+  background: #2f4a3c;
 }
 
-/* TABLET */
+/* =========================================
+   LOADING
+========================================= */
 
-@media (max-width: 1000px) {
+.loading {
+  display: grid;
+  min-height: 300px;
+  place-items: center;
+  color: #727b75;
+  font-size: 14px;
+}
+
+/* =========================================
+   TABLET
+========================================= */
+
+@media (max-width: 900px) {
   .section {
-    padding: 36px 4% 40px;
+    padding: 38px 3% 34px;
   }
 
-  .item {
-    width: 148px;
+  .stage {
+    height: 340px;
+  }
+
+  .card {
+    --card-width: 195px;
+  }
+
+  .imageStage {
+    height: 250px;
   }
 }
 
-/* MOBILE: one swipeable row, next item peeks to hint scrolling */
+/* =========================================
+   MOBILE: EXACTLY 3 CLOTHES
+========================================= */
 
 @media (max-width: 600px) {
   .section {
-    padding: 24px 0 28px 16px;
+    padding: 28px 0 26px;
   }
 
   .heading {
-    margin: 0 16px 16px 0;
-    padding-bottom: 12px;
+    margin: 0 16px 5px;
+    padding-bottom: 13px;
   }
 
   .heading h2 {
-    font-size: 22px;
+    font-size: 24px;
   }
 
   .heading p {
-    margin-top: 4px;
+    font-size: 11px;
+  }
+
+  .eyebrow {
+    font-size: 9px;
+  }
+
+  .viewAll {
     font-size: 12px;
   }
 
-  .viewAll {
-    min-height: 36px;
-    align-items: center;
-    padding-bottom: 0;
-    border-bottom: 0;
-    font-size: 12.5px;
+  .stage {
+    height: 300px;
+    overflow: hidden;
   }
 
-  .rail {
-    flex-wrap: nowrap;
-    gap: 12px;
-    padding: 2px 16px 4px 0;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scroll-padding-left: 16px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+  .card {
+    --card-width: clamp(130px, 39vw, 165px);
+
+    transform:
+      translate(
+        calc(-50% + var(--offset) * 34vw),
+        -50%
+      )
+      scale(calc(1 - var(--depth) * 0.13))
+      translateZ(calc(var(--depth) * -70px));
   }
 
-  .rail::-webkit-scrollbar {
+  /* Hide categories beyond immediate neighbours */
+
+  .farCard {
     display: none;
   }
 
-  /* ~2.6 items visible so the user sees there is more */
-  .item {
-    width: calc((100vw - 16px - 24px) / 2.6);
-    min-width: 104px;
-    max-width: 150px;
-    scroll-snap-align: start;
+  .imageStage {
+    height: 220px;
   }
 
-  .link {
-    -webkit-tap-highlight-color: transparent;
+  .activeCard .categoryImage {
+    transform: scale(1.12);
   }
 
-  .name {
-    margin-top: 8px;
-    padding: 0 2px;
-    font-size: 12.5px;
+  .sideCard .categoryImage {
+    transform: scale(0.86);
+  }
+
+  .imageGlow {
+    width: 75%;
+    height: 60%;
+    left: 12%;
+    top: 20%;
+    filter: blur(30px);
+  }
+
+  .categoryInfo {
+    margin-top: 9px;
+    gap: 7px;
+  }
+
+  .categoryInfo h3 {
+    font-size: 13px;
   }
 
   .arrow {
-    width: 14px;
-    height: 14px;
+    width: 25px;
+    height: 25px;
+    font-size: 14px;
   }
 
-  .placeholder {
-    font-size: 32px;
-  }
-
-  .skeletonLine {
-    height: 10px;
-    margin-top: 10px;
+  .indicators {
+    margin-top: 4px;
   }
 }
 
-/* SMALL MOBILE */
+/* =========================================
+   SMALL MOBILE
+========================================= */
 
-@media (max-width: 360px) {
-  .section {
-    padding-left: 12px;
+@media (max-width: 380px) {
+  .stage {
+    height: 265px;
   }
 
-  .heading {
-    margin-right: 12px;
+  .card {
+    --card-width: 125px;
   }
 
-  .rail {
-    gap: 10px;
-    padding-right: 12px;
+  .imageStage {
+    height: 195px;
   }
 
-  .item {
-    min-width: 96px;
+  .categoryInfo h3 {
+    font-size: 12px;
   }
 
-  .heading p {
-    display: none;
+  .arrow {
+    width: 23px;
+    height: 23px;
   }
 }
 
-/* REDUCED MOTION */
+/* =========================================
+   REDUCED MOTION
+========================================= */
 
 @media (prefers-reduced-motion: reduce) {
-  .arch,
+  .card,
+  .categoryImage,
+  .categoryInfo,
   .arrow,
-  .viewAll {
-    transition: none;
-  }
-
-  .skeleton {
-    animation: none;
+  .indicator,
+  .viewAll,
+  .imageGlow {
+    transition: none !important;
   }
 }

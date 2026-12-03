@@ -1,14 +1,22 @@
+/* =========================================
+   APNA 3D SCENE
+========================================= */
+
 .scene {
   position: absolute;
   inset: 0;
+
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
 }
 
+/* SKY */
+
 .sky {
   position: absolute;
   inset: 0;
+
   background: linear-gradient(
     180deg,
     #ffffff 0%,
@@ -17,10 +25,14 @@
   );
 }
 
-/* CLOUD LAYERS */
+/* =========================================
+   CLOUD LAYERS
+========================================= */
+
 .layer {
   position: absolute;
   left: 0;
+
   width: 100%;
   height: var(--h);
 
@@ -51,7 +63,8 @@
   backface-visibility: hidden;
 }
 
-/* SEAMLESS CLOUD MOVEMENT */
+/* CLOUD MOVEMENT */
+
 @keyframes driftRight {
   from {
     transform: translate3d(
@@ -67,6 +80,7 @@
 }
 
 /* CLOUD FLOATING */
+
 @keyframes bob {
   from {
     transform: translate3d(0, 0, 0);
@@ -77,7 +91,10 @@
   }
 }
 
-/* BOTTOM MIST */
+/* =========================================
+   BOTTOM MIST
+========================================= */
+
 .mist {
   position: absolute;
   left: 0;
@@ -96,7 +113,10 @@
   pointer-events: none;
 }
 
-/* BACK CLOUD */
+/* =========================================
+   BACK CLOUD
+========================================= */
+
 .back {
   --h: clamp(130px, 16vw, 360px);
   --dur: 90s;
@@ -111,7 +131,10 @@
   --delay: -40s;
 }
 
-/* MIDDLE CLOUD */
+/* =========================================
+   MIDDLE CLOUD
+========================================= */
+
 .mid {
   --h: clamp(170px, 21vw, 480px);
   --dur: 55s;
@@ -126,7 +149,10 @@
   --delay: -63s;
 }
 
-/* FRONT CLOUD */
+/* =========================================
+   FRONT CLOUD
+========================================= */
+
 .front {
   --h: clamp(160px, 23vw, 500px);
   --dur: 32s;
@@ -140,68 +166,74 @@
   --delay: -21s;
 }
 
-/* =====================================
-   MOBILE CLOUD IMPROVEMENTS
-===================================== */
+/* =========================================
+   MOBILE CLOUD POSITION
+========================================= */
 
 @media (max-width: 720px) {
   .back {
-    --h: 230px;
+    --h: 210px;
     --dur: 48s;
     --bob: 8s;
 
-    bottom: 245px;
+    bottom: 185px;
     opacity: 0.85;
   }
 
   .mid {
-    --h: 290px;
+    --h: 245px;
     --dur: 36s;
     --bob: 7s;
 
-    bottom: 205px;
+    bottom: 145px;
     opacity: 1;
   }
 
   .front {
-    --h: 320px;
+    --h: 265px;
     --dur: 25s;
     --bob: 6s;
 
-    bottom: 165px;
+    bottom: 105px;
     opacity: 1;
   }
 
   .mist {
-    height: 30%;
+    height: 25%;
   }
 }
 
-/* SMALL MOBILE */
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
 @media (max-width: 380px) {
   .back {
-    --h: 210px;
+    --h: 195px;
     --dur: 45s;
 
-    bottom: 225px;
+    bottom: 170px;
   }
 
   .mid {
-    --h: 270px;
+    --h: 225px;
     --dur: 34s;
 
-    bottom: 190px;
+    bottom: 130px;
   }
 
   .front {
-    --h: 300px;
+    --h: 245px;
     --dur: 23s;
 
-    bottom: 150px;
+    bottom: 95px;
   }
 }
 
-/* REDUCED MOTION */
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
 @media (prefers-reduced-motion: reduce) {
   .layer {
     animation: none;
