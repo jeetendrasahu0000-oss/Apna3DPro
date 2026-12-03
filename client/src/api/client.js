@@ -1,11 +1,11 @@
-const BASE = String(import.meta.env.VITE_API_URL || '')
+const BASE = String(import.meta.env.VITE_API_URL)
   .trim()
   .replace(/\/+$/, '');
 
 function getApiBase() {
   if (!BASE) {
     throw new Error(
-      'API URL configure nahi hai. Client .env file mein VITE_API_URL set karein.'
+      'API URL is not configured. Please set VITE_API_URL in the client .env file.'
     );
   }
 
@@ -40,13 +40,13 @@ export function isAuthenticated() {
 export function saveAuthSession(data) {
   if (!data?.token) {
     throw new Error(
-      'Login successful hua, lekin authentication token nahi mila.'
+      'Login was successful, but no authentication token was received.'
     );
   }
 
   localStorage.setItem('token', data.token);
 
-  // Remove old token key
+  // Remove the old token key
   localStorage.removeItem('authToken');
 
   if (data.user) {
@@ -136,7 +136,7 @@ export async function api(
     );
   } catch {
     throw new Error(
-      'Server se connection nahi ho pa raha. Please try again.'
+      'Unable to connect to the server. Please try again.'
     );
   }
 
