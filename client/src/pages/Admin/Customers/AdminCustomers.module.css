@@ -1,0 +1,600 @@
+/*
+  Palette
+  ink    #1d2521
+  muted  #6b7570
+  moss   #2f4a3c
+  stone  #eef0ee
+  line   #dfe3e0
+  sale   #a3382f
+*/
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: #1d2521;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.page *,
+.page *::before,
+.page *::after {
+  box-sizing: border-box;
+}
+
+.page button,
+.page input {
+  font-family: inherit;
+}
+
+/* =====================================
+   HEADING
+===================================== */
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.heading h2 {
+  margin: 0;
+  font-family: 'Playfair Display', serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.heading p {
+  margin: 3px 0 0;
+  color: #6b7570;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.secondaryButton {
+  flex: none;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #fff;
+  color: #2f4a3c;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.secondaryButton:hover:not(:disabled) {
+  background: #f3f5f4;
+}
+
+/* =====================================
+   STATS
+===================================== */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stat {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #dfe3e0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.stat span {
+  display: block;
+  color: #6b7570;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.stat strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+/* =====================================
+   PANEL + TOOLBAR
+===================================== */
+.panel {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #dfe3e0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.toolbar {
+  margin-bottom: 12px;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #fff;
+  color: #1d2521;
+  font-size: 16px; /* iOS zoom roakne ke liye */
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.input::placeholder {
+  color: #9aa49f;
+}
+
+.input:focus {
+  border-color: #2f4a3c;
+  box-shadow: 0 0 0 3px rgba(47, 74, 60, 0.15);
+}
+
+.error {
+  margin-bottom: 12px;
+  padding: 11px 13px;
+  border: 1px solid #e6c3bf;
+  border-radius: 10px;
+  background: #fbf1f0;
+  color: #a3382f;
+  font-size: 13px;
+}
+
+.empty {
+  padding: 40px 16px;
+  color: #6b7570;
+  font-size: 13.5px;
+  text-align: center;
+}
+
+/* =====================================
+   BADGES
+===================================== */
+.badge {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eef0ee;
+  color: #4a544f;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.active {
+  background: #e3ece7;
+  color: #2f4a3c;
+}
+
+.inactive {
+  background: #f7e4e2;
+  color: #a3382f;
+}
+
+.capitalize {
+  text-transform: capitalize;
+}
+
+/* =====================================
+   MOBILE: table -> customer cards
+   Layout:  [ Name        | Status ]
+            [ Mobile      | Joined ]
+            [ Email (full width)   ]
+            [ View button          ]
+===================================== */
+.tableWrap {
+  width: 100%;
+}
+
+.table,
+.table tbody {
+  display: block;
+  width: 100%;
+}
+
+.table thead {
+  display: none;
+}
+
+.table tr {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas:
+    'name status'
+    'mobile joined'
+    'email email'
+    'view view';
+  gap: 10px 12px;
+  padding: 14px 4px;
+  border-bottom: 1px solid #eef0ee;
+}
+
+.table tr:last-child {
+  border-bottom: 0;
+}
+
+.table td {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  color: #1d2521;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.table td::before {
+  color: #9aa49f;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.table td:nth-child(1) { grid-area: name; }
+.table td:nth-child(2) { grid-area: mobile; }
+.table td:nth-child(3) { grid-area: email; }
+.table td:nth-child(4) { grid-area: joined; }
+.table td:nth-child(5) { grid-area: status; align-items: flex-end; }
+.table td:nth-child(6) { grid-area: view; }
+
+.table td:nth-child(1) {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.table td:nth-child(2)::before { content: 'Mobile'; }
+.table td:nth-child(3)::before { content: 'Email'; }
+.table td:nth-child(4)::before { content: 'Joined'; }
+
+.table td:nth-child(6) .secondaryButton {
+  width: 100%;
+  min-height: 42px;
+}
+
+/* =====================================
+   DETAILS SHEET (neeche se 70% screen)
+===================================== */
+.sheetRoot {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  visibility: hidden;
+  pointer-events: none;
+  /* band hone ke baad hi visibility hide ho, taaki slide-down dikhe */
+  transition: visibility 0s linear 0.35s;
+}
+
+.sheetRootOpen {
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.sheetOverlay {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(29, 37, 33, 0.5);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.35s ease;
+}
+
+.sheetRootOpen .sheetOverlay {
+  opacity: 1;
+}
+
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 70vh;
+  height: 70dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px 18px 0 0;
+  background: #fff;
+  box-shadow: 0 -12px 40px rgba(29, 37, 33, 0.22);
+  transform: translateY(100%);
+  transition: transform 0.35s cubic-bezier(0.22, 0.8, 0.3, 1);
+  will-change: transform;
+}
+
+.sheetRootOpen .sheet {
+  transform: translateY(0);
+}
+
+.sheetHandle {
+  flex: none;
+  width: 40px;
+  height: 4px;
+  margin: 10px auto 0;
+  border-radius: 999px;
+  background: #dfe3e0;
+}
+
+.sheetHeader {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eef0ee;
+}
+
+.sheetTitleArea {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sheetTitleArea > div {
+  min-width: 0;
+}
+
+.sheetAvatar {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #2f4a3c;
+  color: #fff;
+  font-family: 'Playfair Display', serif;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.sheetHeader h2 {
+  margin: 0;
+  overflow: hidden;
+  font-family: 'Playfair Display', serif;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheetHeader p {
+  margin: 2px 0 0;
+  color: #6b7570;
+  font-size: 12.5px;
+}
+
+.sheetClose {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #fff;
+  color: #1d2521;
+  cursor: pointer;
+}
+
+.sheetClose:hover {
+  background: #f3f5f4;
+}
+
+.sheetBody {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.infoGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.infoItem {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f3f5f4;
+}
+
+.infoWide {
+  grid-column: 1 / -1;
+}
+
+.infoItem span {
+  display: block;
+  color: #6b7570;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.infoItem strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.infoItem strong .badge {
+  margin-top: 1px;
+}
+
+.sheetActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.actionLink {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #2f4a3c;
+  border-radius: 10px;
+  background: #fff;
+  color: #2f4a3c;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+
+.actionLink:hover {
+  background: #2f4a3c;
+  color: #fff;
+}
+
+.secondaryButton:focus-visible,
+.sheetClose:focus-visible,
+.actionLink:focus-visible {
+  outline: 2px solid #2f4a3c;
+  outline-offset: 2px;
+}
+
+/* =====================================
+   TABLET (>= 700px): real table
+===================================== */
+@media (min-width: 700px) {
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
+  .toolbar {
+    max-width: 420px;
+  }
+
+  .tableWrap {
+    overflow-x: auto;
+  }
+
+  .table {
+    display: table;
+    min-width: 720px;
+    border-collapse: collapse;
+  }
+
+  .table thead {
+    display: table-header-group;
+  }
+
+  .table tbody {
+    display: table-row-group;
+  }
+
+  .table tr {
+    display: table-row;
+    padding: 0;
+    border: 0;
+  }
+
+  .table th {
+    padding: 11px 14px;
+    background: #f3f5f4;
+    border-bottom: 1px solid #dfe3e0;
+    color: #6b7570;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .table td {
+    display: table-cell;
+    padding: 12px 14px;
+    border-bottom: 1px solid #eef0ee;
+    vertical-align: middle;
+  }
+
+  .table td:nth-child(1) {
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+
+  .table tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .table tbody tr:hover td {
+    background: #fafbfa;
+  }
+
+  .table td::before {
+    content: none !important;
+  }
+
+  .table td:nth-child(6) .secondaryButton {
+    width: auto;
+    min-height: 34px;
+  }
+
+  /* Sheet bade screen par center me, 70% height wahi */
+  .sheet {
+    left: 50%;
+    right: auto;
+    width: 100%;
+    max-width: 640px;
+    margin-left: -320px;
+  }
+
+  .sheetHeader {
+    padding: 14px 24px;
+  }
+
+  .sheetBody {
+    padding: 20px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .infoGrid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .infoWide {
+    grid-column: span 2;
+  }
+
+  .sheetActions {
+    max-width: 320px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheetOverlay,
+  .sheetRoot {
+    transition: none;
+  }
+}

@@ -1,0 +1,61 @@
+:root {
+  --ink: #111111;
+  --pink: #f0b6c4;
+  --paper: #ffffff;
+
+  /* ---- hero layout (shared by the rod, platform, clouds) ---- */
+  --rail-top: clamp(96px, 12vh, 132px); /* distance from the top of the page to the steel rod */
+  --pitch: clamp(64px, 6.34vw, 128px); /* width of one garment slot on the rod */
+  --cloth-h: clamp(230px, 21.5vw, 470px); /* height of a hanging garment (like the reference) */
+  --slide-by: calc(var(--pitch) * 0.62); /* how far neighbours slide away on hover */
+  --hook-offset: 0px; /* move every garment up (-) / down (+) so the hooks sit on the rod */
+  --rail-block: calc(var(--cloth-h) + 52px);
+  --plat-w: min(80vw, 1560px); /* platform width */
+  --plat-h: calc(var(--plat-w) * 0.2072);
+  --plat-bottom: max(7vw, 14svh); /* gap between platform and the bottom of the hero */
+  --stage-h: calc(var(--plat-h) + var(--plat-bottom) + 1vw);
+  font-family: 'Poppins', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  max-width: 100%;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --plat-w: 150vw;
+    --plat-bottom: 22svh;
+    --pitch: clamp(70px, 22vw, 100px);
+    --cloth-h: clamp(250px, 78vw, 340px);
+  }
+}

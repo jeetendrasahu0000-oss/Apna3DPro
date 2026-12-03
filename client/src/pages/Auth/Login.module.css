@@ -1,0 +1,279 @@
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 35px 16px;
+  background:
+    radial-gradient(circle at top left, #29251c 0, transparent 35%),
+    linear-gradient(135deg, #090909, #171717 55%, #090909);
+  font-family: Arial, sans-serif;
+}
+
+.card {
+  width: 100%;
+  max-width: 440px;
+  padding: 42px 36px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.45);
+}
+
+.brand {
+  display: block;
+  text-align: center;
+  color: #171717;
+  font-size: 23px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-decoration: none;
+  margin-bottom: 32px;
+}
+
+.brand span {
+  color: #b58b38;
+}
+
+.card h1 {
+  margin: 0;
+  text-align: center;
+  color: #171717;
+  font-size: 29px;
+  font-weight: 800;
+}
+
+.subtitle {
+  text-align: center;
+  color: #777;
+  font-size: 14px;
+  margin: 10px 0 27px;
+}
+
+.tabs {
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  background: #f1f1f1;
+  border-radius: 8px;
+  margin-bottom: 24px;
+}
+
+.tabs button {
+  flex: 1;
+  border: 0;
+  padding: 12px 8px;
+  border-radius: 6px;
+  color: #666;
+  background: transparent;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.tabs button.active {
+  color: #fff;
+  background: #171717;
+}
+
+.card label {
+  display: block;
+  margin: 17px 0 8px;
+  color: #292929;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.input,
+.phoneInput input {
+  width: 100%;
+  height: 48px;
+  border: 1px solid #dedede;
+  border-radius: 7px;
+  padding: 0 13px;
+  outline: none;
+  color: #222;
+  background: #fff;
+  font-size: 14px;
+  transition: border 0.2s;
+}
+
+.input:focus,
+.phoneInput input:focus {
+  border-color: #b58b38;
+}
+
+.phoneInput {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  border: 1px solid #dedede;
+  border-radius: 7px;
+  overflow: hidden;
+}
+
+.phoneInput:focus-within {
+  border-color: #b58b38;
+}
+
+.phoneInput span {
+  padding: 0 13px;
+  color: #333;
+  font-weight: 700;
+  border-right: 1px solid #dedede;
+}
+
+.phoneInput input {
+  border: 0;
+  border-radius: 0;
+}
+
+.primary {
+  width: 100%;
+  height: 49px;
+  margin-top: 23px;
+  border: none;
+  border-radius: 7px;
+  background: #171717;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.primary:hover {
+  background: #b58b38;
+  color: #111;
+}
+
+.primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.forgot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.forgot a,
+.signup a,
+.resend button {
+  color: #a47b2d;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.forgot a:hover,
+.signup a:hover,
+.resend button:hover {
+  text-decoration: underline;
+}
+
+.separator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 27px 0;
+  color: #999;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.separator::before,
+.separator::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e5e5e5;
+}
+
+.google {
+  display: flex;
+  justify-content: center;
+  min-height: 42px;
+}
+
+.signup {
+  text-align: center;
+  color: #777;
+  font-size: 13px;
+  margin: 27px 0 0;
+}
+
+.adminLink {
+  display: block;
+  margin-top: 23px;
+  text-align: center;
+  color: #777;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.adminLink:hover {
+  color: #a47b2d;
+}
+
+.resend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 17px;
+}
+
+.resend span {
+  color: #888;
+  font-size: 12px;
+}
+
+.resend button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.error,
+.success {
+  padding: 11px 13px;
+  border-radius: 6px;
+  margin-bottom: 15px;
+  font-size: 13px;
+}
+
+.error {
+  color: #a52626;
+  background: #fff0f0;
+  border: 1px solid #ffd1d1;
+}
+
+.success {
+  color: #18733d;
+  background: #edfff3;
+  border: 1px solid #c9f0d5;
+}
+
+@media (max-width: 480px) {
+  .page {
+    padding: 18px 12px;
+  }
+
+  .card {
+    padding: 32px 22px;
+  }
+
+  .card h1 {
+    font-size: 25px;
+  }
+
+  .brand {
+    font-size: 20px;
+  }
+}

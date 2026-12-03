@@ -1,0 +1,323 @@
+/*
+  Palette
+  ink    #1d2521
+  muted  #6b7570
+  moss   #2f4a3c
+  stone  #eef0ee
+  line   #dfe3e0
+  sale   #a3382f
+*/
+
+/* MOBILE: off-canvas drawer */
+.sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 50;
+  width: min(284px, 86vw);
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-right: 1px solid #dfe3e0;
+  font-family: 'DM Sans', sans-serif;
+  transform: translateX(-100%);
+  transition: transform 0.25s ease;
+  box-shadow: none;
+}
+
+.sidebar *,
+.sidebar *::before,
+.sidebar *::after {
+  box-sizing: border-box;
+}
+
+.sidebar button {
+  font-family: inherit;
+}
+
+.sidebarOpen {
+  transform: translateX(0);
+  box-shadow: 0 0 40px rgba(29, 37, 33, 0.25);
+}
+
+/* =====================================
+   BRAND
+===================================== */
+.brandArea {
+  flex: none;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid #dfe3e0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brandLogo {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #2f4a3c;
+  color: #fff;
+  font-family: 'Playfair Display', serif;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.brandName {
+  display: flex;
+  flex-direction: column;
+  color: #1d2521;
+  font-family: 'Playfair Display', serif;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+}
+
+.brandName small {
+  margin-top: 2px;
+  color: #6b7570;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+}
+
+.mobileClose {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #fff;
+  color: #1d2521;
+  cursor: pointer;
+}
+
+/* =====================================
+   NAVIGATION
+===================================== */
+.navigation {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 12px;
+  overflow-y: auto;
+}
+
+.menuGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.menuItem {
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #4a544f;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.menuItem:hover {
+  background: #f3f5f4;
+  color: #1d2521;
+}
+
+.menuItem:focus-visible,
+.submenuItem:focus-visible,
+.logoutButton:focus-visible,
+.mobileClose:focus-visible {
+  outline: 2px solid #2f4a3c;
+  outline-offset: 2px;
+}
+
+.activeItem,
+.activeItem:hover {
+  background: #eef0ee;
+  color: #1d2521;
+}
+
+.menuIcon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #eef0ee;
+  color: #2f4a3c;
+  transition: background 0.15s, color 0.15s;
+}
+
+/* Sab menu icons ek hi rang me (moss). JSX ke color classes ab
+   koi alag rang nahi dete, isliye unhe yahan define karna zaroori nahi. */
+
+/* Active item: icon moss me bharta hai */
+.activeItem .menuIcon {
+  background: #2f4a3c;
+  color: #fff;
+}
+
+.menuLabel {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+}
+
+.activeItem .menuLabel {
+  font-weight: 700;
+}
+
+.activeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2f4a3c;
+}
+
+.categoryArrow {
+  flex: none;
+  color: #6b7570;
+  transition: transform 0.2s ease;
+}
+
+.arrowOpen {
+  transform: rotate(180deg);
+}
+
+/* SUBMENU */
+.submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 0 4px 26px;
+  padding-left: 14px;
+  border-left: 1px solid #dfe3e0;
+}
+
+.submenuItem {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #6b7570;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+}
+
+.submenuItem:hover {
+  background: #f3f5f4;
+  color: #1d2521;
+}
+
+.submenuActive,
+.submenuActive:hover {
+  background: #eef0ee;
+  color: #2f4a3c;
+  font-weight: 700;
+}
+
+/* =====================================
+   LOGOUT
+===================================== */
+.sidebarBottom {
+  flex: none;
+  padding: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #dfe3e0;
+}
+
+.logoutButton {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 1px solid #e6c3bf;
+  border-radius: 10px;
+  background: #fff;
+  color: #a3382f;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.logoutButton:hover {
+  background: #fbf1f0;
+}
+
+.logoutIcon {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #fbf1f0;
+  font-size: 16px;
+}
+
+/* =====================================
+   DESKTOP (>= 1024px): sidebar page ke saath fixed rehta hai
+===================================== */
+@media (min-width: 1024px) {
+  .sidebar {
+    position: relative;
+    flex: none;
+    width: 256px;
+    height: 100%;
+    transform: none;
+    transition: none;
+    box-shadow: none;
+  }
+
+  .brandArea {
+    height: 68px;
+    padding: 0 20px;
+  }
+
+  .mobileClose {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .menuItem,
+  .menuIcon,
+  .categoryArrow,
+  .submenuItem,
+  .logoutButton {
+    transition: none;
+  }
+}

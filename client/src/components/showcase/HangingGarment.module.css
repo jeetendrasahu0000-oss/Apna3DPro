@@ -1,0 +1,191 @@
+.item {
+  position: relative;
+  display: block;
+  width: var(--pitch);
+  height: var(--cloth-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+
+  animation: hangIn 1.05s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  animation-delay: var(--intro-delay, 0s);
+}
+
+.item:focus-visible {
+  outline: 2px solid #111;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+/* INTRO */
+@keyframes hangIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-115%);
+  }
+
+  55% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* NATURAL HANGER SWAY */
+.swing {
+  position: absolute;
+  inset: 0;
+  display: block;
+
+  transform-origin: 50% 0;
+
+  animation: sway var(--sway-dur, 4s) ease-in-out infinite;
+  animation-delay: var(--sway-phase, 0s);
+
+  will-change: transform;
+}
+
+@keyframes sway {
+  0% {
+    transform: rotate(calc(var(--sway-amp) * -1));
+  }
+
+  30% {
+    transform: rotate(calc(var(--sway-amp) * 0.55));
+  }
+
+  55% {
+    transform: rotate(var(--sway-amp));
+  }
+
+  80% {
+    transform: rotate(calc(var(--sway-amp) * -0.5));
+  }
+
+  100% {
+    transform: rotate(calc(var(--sway-amp) * -1));
+  }
+}
+
+/* =====================================
+   REAL 3D GARMENT FLIP
+===================================== */
+
+.card {
+  position: absolute;
+  inset: 0;
+
+  display: block;
+
+  perspective: 1200px;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+
+  transform: rotateY(0deg) scale(1);
+
+  transition: transform 1.15s cubic-bezier(
+    0.22,
+    0.75,
+    0.2,
+    1
+  );
+
+  will-change: transform;
+}
+
+/* FRONT SHOWCASE */
+.active .card {
+  transform: rotateY(180deg) scale(1.035);
+}
+
+/* =====================================
+   GARMENT FACES
+===================================== */
+
+.pane {
+  position: absolute;
+  inset: 0;
+
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+
+  overflow: visible;
+
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
+
+/* ORIGINAL SIDE VIEW */
+.side {
+  transform: rotateY(0deg);
+}
+
+/* FRONT IMAGE ON THE REVERSE SIDE */
+.front {
+  transform: rotateY(180deg);
+}
+
+/* =====================================
+   IMAGE
+===================================== */
+
+.img {
+  display: block;
+
+  height: 100%;
+  width: auto;
+  max-width: none;
+
+  object-fit: contain;
+  object-position: top center;
+
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+
+  filter: drop-shadow(
+    0 10px 10px rgba(0, 0, 0, 0.14)
+  );
+}
+
+/* =====================================
+   MOBILE
+===================================== */
+
+@media (max-width: 720px) {
+  .card {
+    transition-duration: 1.15s;
+  }
+
+  .active .card {
+    transform: rotateY(180deg) scale(1.025);
+  }
+}
+
+/* SMALL MOBILE */
+@media (max-width: 380px) {
+  .card {
+    transition-duration: 1.05s;
+  }
+}
+
+/* ACCESSIBILITY */
+@media (prefers-reduced-motion: reduce) {
+  .item,
+  .swing {
+    animation: none;
+  }
+
+  .card {
+    transition-duration: 0.01s;
+  }
+}

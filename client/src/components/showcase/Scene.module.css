@@ -1,0 +1,213 @@
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #ffffff 60%,
+    #fbfbfc 100%
+  );
+}
+
+/* CLOUD LAYERS */
+.layer {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: var(--h);
+
+  --tile: calc(var(--h) * 4.6154);
+
+  overflow: hidden;
+  pointer-events: none;
+
+  animation: bob var(--bob, 11s) ease-in-out infinite alternate;
+}
+
+.track {
+  position: absolute;
+  left: 0;
+  top: 0;
+
+  height: 100%;
+  width: calc(var(--tile) * 3);
+
+  background-repeat: repeat-x;
+  background-size: var(--tile) 100%;
+  background-position: 0 0;
+
+  animation: driftRight var(--dur) linear infinite;
+  animation-delay: var(--delay, 0s);
+
+  will-change: transform;
+  backface-visibility: hidden;
+}
+
+/* SEAMLESS CLOUD MOVEMENT */
+@keyframes driftRight {
+  from {
+    transform: translate3d(
+      calc(var(--tile) * -1),
+      0,
+      0
+    );
+  }
+
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* CLOUD FLOATING */
+@keyframes bob {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+
+/* BOTTOM MIST */
+.mist {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+
+  height: 20%;
+
+  background: linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.6) 45%,
+    rgba(255, 255, 255, 0) 100%
+  );
+
+  pointer-events: none;
+}
+
+/* BACK CLOUD */
+.back {
+  --h: clamp(130px, 16vw, 360px);
+  --dur: 90s;
+  --bob: 13s;
+
+  bottom: calc(var(--plat-bottom) + 1vw);
+  opacity: 0.78;
+}
+
+.back .track {
+  background-image: url('/clouds/cloud-back.webp');
+  --delay: -40s;
+}
+
+/* MIDDLE CLOUD */
+.mid {
+  --h: clamp(170px, 21vw, 480px);
+  --dur: 55s;
+  --bob: 10s;
+
+  bottom: calc(var(--plat-bottom) - 3.3vw);
+  opacity: 1;
+}
+
+.mid .track {
+  background-image: url('/clouds/cloud-mid.webp');
+  --delay: -63s;
+}
+
+/* FRONT CLOUD */
+.front {
+  --h: clamp(160px, 23vw, 500px);
+  --dur: 32s;
+  --bob: 8s;
+
+  bottom: calc(var(--plat-bottom) - 12.8vw);
+}
+
+.front .track {
+  background-image: url('/clouds/cloud-front.webp');
+  --delay: -21s;
+}
+
+/* =====================================
+   MOBILE CLOUD IMPROVEMENTS
+===================================== */
+
+@media (max-width: 720px) {
+  .back {
+    --h: 230px;
+    --dur: 48s;
+    --bob: 8s;
+
+    bottom: 245px;
+    opacity: 0.85;
+  }
+
+  .mid {
+    --h: 290px;
+    --dur: 36s;
+    --bob: 7s;
+
+    bottom: 205px;
+    opacity: 1;
+  }
+
+  .front {
+    --h: 320px;
+    --dur: 25s;
+    --bob: 6s;
+
+    bottom: 165px;
+    opacity: 1;
+  }
+
+  .mist {
+    height: 30%;
+  }
+}
+
+/* SMALL MOBILE */
+@media (max-width: 380px) {
+  .back {
+    --h: 210px;
+    --dur: 45s;
+
+    bottom: 225px;
+  }
+
+  .mid {
+    --h: 270px;
+    --dur: 34s;
+
+    bottom: 190px;
+  }
+
+  .front {
+    --h: 300px;
+    --dur: 23s;
+
+    bottom: 150px;
+  }
+}
+
+/* REDUCED MOTION */
+@media (prefers-reduced-motion: reduce) {
+  .layer {
+    animation: none;
+  }
+
+  .track {
+    animation-duration: 700s;
+  }
+}

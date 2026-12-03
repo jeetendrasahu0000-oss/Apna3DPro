@@ -1,0 +1,255 @@
+/*
+  Palette (same as the rest of the site)
+  ink    #1d2521  (footer background)
+  text   #e9ecea
+  soft   #9aa6a0  (secondary text)
+  line   rgba(255, 255, 255, 0.12)
+  moss   #2f4a3c
+*/
+
+.footer {
+  width: 100%;
+  background: #1d2521;
+  color: #e9ecea;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.container {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr);
+  gap: 56px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 52px 5% 40px;
+}
+
+/* BRAND */
+
+.brand {
+  min-width: 0;
+}
+
+.logo {
+  display: inline-block;
+  color: #fff;
+  font-family: 'Cinzel', serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-decoration: none;
+}
+
+.logo span {
+  color: #9aa6a0;
+  font-weight: 600;
+}
+
+.tagline {
+  max-width: 22ch;
+  margin: 18px 0 0;
+  color: #fff;
+  font-family: 'Playfair Display', serif;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.description {
+  max-width: 34ch;
+  margin: 10px 0 0;
+  color: #9aa6a0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 20px;
+  padding: 11px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 999px;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cta svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* LINKS */
+
+.links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.column h3 {
+  margin: 0 0 8px;
+  color: #9aa6a0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.column a {
+  display: inline-block;
+  padding: 5px 0;
+  color: #e9ecea;
+  font-size: 14.5px;
+  line-height: 1.35;
+  text-decoration: none;
+  transition: color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.logo:focus-visible,
+.cta:focus-visible,
+.column a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (hover: hover) {
+  .cta:hover {
+    border-color: #fff;
+    background: #fff;
+    color: #1d2521;
+  }
+
+  .column a:hover {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+/* BOTTOM BAR */
+
+.bottomBar {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 18px 5% 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.bottomBar p {
+  margin: 0;
+  color: #9aa6a0;
+  font-size: 12.5px;
+}
+
+/* TABLET */
+
+@media (max-width: 900px) {
+  .container {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+    padding: 44px 4% 32px;
+  }
+
+  .bottomBar {
+    padding-right: 4%;
+    padding-left: 4%;
+  }
+}
+
+/*
+  MOBILE
+  Leaves room for the floating bottom nav so the last line is never hidden.
+  Change --mobile-nav-offset in your global CSS if the nav height changes.
+*/
+
+@media (max-width: 768px) {
+  .footer {
+    padding-bottom: calc(
+      var(--mobile-nav-offset, 100px) + env(safe-area-inset-bottom, 0px) - 12px
+    );
+  }
+
+  .container {
+    gap: 28px;
+    padding: 36px 20px 26px;
+  }
+
+  .logo {
+    font-size: 20px;
+  }
+
+  .tagline {
+    margin-top: 14px;
+    font-size: 22px;
+  }
+
+  .description {
+    font-size: 13.5px;
+  }
+
+  .cta {
+    margin-top: 16px;
+    padding: 12px 18px;
+  }
+
+  /* 2 columns: Shop | Help, then Policies */
+  .links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 16px;
+  }
+
+  .column a {
+    padding: 7px 0;
+    font-size: 14px;
+  }
+
+  .bottomBar {
+    padding: 16px 20px 6px;
+  }
+
+  .bottomBar p {
+    font-size: 12px;
+  }
+}
+
+/* SMALL MOBILE */
+
+@media (max-width: 360px) {
+  .container {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .bottomBar {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .tagline {
+    font-size: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta,
+  .column a {
+    transition: none;
+  }
+}

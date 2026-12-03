@@ -1,0 +1,169 @@
+/* the rod is 13px thick; its centre line is 9.5px below the top of this box */
+.rod {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 20px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* ---------- steel tube: bright top highlight, dark underside, reflected light at the bottom ---------- */
+.bar {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: 3px;
+  height: 13px;
+  border-radius: 7px;
+  background: linear-gradient(
+    180deg,
+    #fcfcfd 0%,
+    #e3e6e9 13%,
+    #b4b9be 32%,
+    #80868c 50%,
+    #565c62 64%,
+    #9aa0a6 80%,
+    #d9dcdf 92%,
+    #f4f5f6 100%
+  );
+  box-shadow: 0 6px 8px -3px rgba(0, 0, 0, 0.28), 0 16px 22px -12px rgba(0, 0, 0, 0.18);
+}
+
+/* fine brushed-metal streaks along the tube */
+.bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 1px, rgba(0, 0, 0, 0.05) 1px 3px);
+  opacity: 0.8;
+}
+
+/* long specular streak */
+.bar::after {
+  content: '';
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  top: 2.5px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.95) 8%,
+    rgba(255, 255, 255, 0.5) 40%,
+    rgba(255, 255, 255, 0.9) 70%,
+    rgba(255, 255, 255, 0.95) 92%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* ---------- wall holders ---------- */
+.holder {
+  position: absolute;
+  top: -18px;
+  width: 44px;
+  height: 56px;
+  filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.22));
+}
+
+.left {
+  left: 0;
+}
+
+/* the right holder is the mirror image of the left one */
+.right {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+/* wall flange (the plate screwed to the wall) */
+.plate {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 13px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #f3f4f5 0%, #c9cdd1 38%, #8f959b 100%);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.7), inset -1px 0 0 rgba(0, 0, 0, 0.18);
+}
+
+.screw {
+  position: absolute;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #a2a8ad 55%, #5d6369 100%);
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.35);
+}
+
+.screw:first-child {
+  top: 7px;
+}
+
+.screw:last-child {
+  bottom: 7px;
+}
+
+/* sleeve the rod slides into */
+.collar {
+  position: absolute;
+  left: 11px;
+  top: 17px;
+  width: 24px;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(
+    180deg,
+    #fbfbfc 0%,
+    #d3d7da 18%,
+    #9399a0 48%,
+    #5b6167 64%,
+    #adb2b7 84%,
+    #eceeef 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+/* decorative ring at the end of the sleeve */
+.ring {
+  position: absolute;
+  left: 32px;
+  top: 14px;
+  width: 7px;
+  height: 28px;
+  border-radius: 4px;
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #dcdfe2 20%,
+    #8d9399 50%,
+    #5f656b 66%,
+    #b3b8bd 86%,
+    #f1f2f3 100%
+  );
+  box-shadow: 1px 0 2px rgba(0, 0, 0, 0.2);
+}
+
+@media (max-width: 720px) {
+  .holder {
+    transform-origin: 0 50%;
+  }
+  .left {
+    transform: scale(0.78);
+  }
+  .right {
+    transform: scaleX(-1) scale(0.78);
+    transform-origin: 100% 50%;
+  }
+  .bar {
+    left: 18px;
+    right: 18px;
+  }
+}

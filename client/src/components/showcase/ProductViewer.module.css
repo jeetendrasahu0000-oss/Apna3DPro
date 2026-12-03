@@ -1,0 +1,941 @@
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  background: #fff;
+  animation: modalIn 0.45s ease both;
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* CLOSE BUTTON */
+.closeBtn {
+  position: absolute;
+  top: 100px;
+  left: 38px;
+  z-index: 5;
+
+  height: 42px;
+  padding: 0 18px;
+
+  border-radius: 999px;
+  border: 1.5px solid rgba(232, 120, 150, 0.35);
+  background: rgba(255, 255, 255, 0.92);
+
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.07);
+
+  transition: box-shadow 0.25s ease;
+}
+
+.closeBtn:hover,
+.closeBtn:focus-visible {
+  box-shadow: 0 8px 22px rgba(232, 120, 150, 0.25);
+  outline: none;
+}
+
+/* STAGE */
+.stage {
+  position: absolute;
+  inset: 0 0 28% 0;
+  z-index: 2;
+}
+
+/* MAIN GARMENT */
+.main {
+  --v-h: clamp(280px, 48vh, 540px);
+
+  position: absolute;
+  left: 48.5%;
+  top: clamp(70px, 12.5vh, 125px);
+
+  height: var(--v-h);
+  width: calc(var(--v-h) * 0.82);
+
+  transform: translateX(-50%);
+
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.main:active {
+  cursor: grabbing;
+}
+
+.mainCentered {
+  left: 50%;
+}
+
+.sway {
+  height: 100%;
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+
+.stack {
+  display: grid;
+  height: 100%;
+  perspective: 1400px;
+}
+
+/* PRODUCT CROSS FADE */
+.layer {
+  grid-area: 1 / 1;
+  min-height: 0;
+  transform-origin: 50% 0;
+}
+
+.layerIn {
+  animation: layerIn 0.38s ease both;
+}
+
+.layerOut {
+  animation: layerOut 0.3s ease 0.22s both;
+  pointer-events: none;
+}
+
+@keyframes layerIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes layerOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* FRONT / BACK 3D */
+.card {
+  display: grid;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.85s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.cardBack {
+  transform: rotateY(180deg);
+}
+
+.face {
+  grid-area: 1 / 1;
+  min-height: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.faceBackSide {
+  transform: rotateY(180deg);
+}
+
+.faceImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 0;
+
+  filter: drop-shadow(0 14px 14px rgba(0, 0, 0, 0.16));
+
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+/* NEIGHBOUR PRODUCTS */
+.ghostRow {
+  position: absolute;
+  top: clamp(96px, 14vh, 150px);
+
+  display: flex;
+  width: 17vw;
+
+  filter: blur(9px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.ghostRow > * {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0 -1.2vw;
+}
+
+.ghostImg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ghostLeft {
+  left: 1vw;
+}
+
+.ghostRight {
+  right: 1vw;
+}
+
+/* NAVIGATION ARROWS */
+.arrow {
+  position: absolute;
+  top: 46%;
+
+  display: grid;
+  place-items: center;
+
+  width: 62px;
+  height: 62px;
+
+  border-radius: 50%;
+  border: 0;
+  background: rgba(240, 240, 240, 0.9);
+
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+
+  cursor: pointer;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  z-index: 4;
+}
+
+.arrow:hover,
+.arrow:focus-visible {
+  transform: scale(1.08);
+  box-shadow: 0 8px 24px rgba(232, 120, 150, 0.3);
+  outline: none;
+}
+
+.arrowLeft {
+  left: 24px;
+}
+
+.arrowRight {
+  right: 24px;
+}
+
+/* =========================================
+   COLOR TAGS - HANGING VERTICAL ARRANGEMENT
+========================================= */
+
+.tags {
+  position: absolute;
+
+  top: 0;
+  left: 60.5%;
+
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(10px, 1.15vw, 22px);
+
+  margin: 0;
+  padding: 0;
+
+  list-style: none;
+  z-index: 3;
+}
+
+.tagItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  transform-origin: 50% 0;
+
+  animation: tagDrop 0.8s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  animation-delay: calc(0.25s + var(--i) * 0.07s);
+}
+
+@keyframes tagDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-140%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* HANGING STRING */
+.string {
+  display: block;
+
+  width: 1.5px;
+  height: clamp(70px, 12vh, 145px);
+
+  background: linear-gradient(
+    180deg,
+    #e3e5e8,
+    #8b9096
+  );
+}
+
+/* COLOR CARD */
+.tag {
+  position: relative;
+  display: block;
+
+  width: clamp(48px, 3.75vw, 72px);
+  height: clamp(110px, 8.1vw, 156px);
+
+  padding: 0;
+
+  border: 0;
+  border-radius: 12px;
+
+  background: var(--tag);
+  color: var(--tagText);
+
+  cursor: pointer;
+  transform-origin: 50% 0;
+
+  box-shadow:
+    0 8px 14px rgba(0, 0, 0, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.3),
+    box-shadow 0.3s ease;
+
+  animation: tagSway 4.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.7s);
+}
+
+@keyframes tagSway {
+  0%,
+  100% {
+    rotate: -1.4deg;
+  }
+  50% {
+    rotate: 1.4deg;
+  }
+}
+
+.tag:hover,
+.tag:focus-visible {
+  transform: translateY(6px);
+  outline: none;
+}
+
+.tagActive,
+.tagActive:hover,
+.tagActive:focus-visible {
+  transform: translateY(-10px);
+
+  box-shadow:
+    0 14px 22px rgba(0, 0, 0, 0.24),
+    0 0 0 3px #fff,
+    0 0 0 4.5px #111;
+}
+
+/* CARD HOLE */
+.hole {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+
+  width: 13px;
+  height: 13px;
+
+  margin-left: -6.5px;
+
+  border-radius: 50%;
+  background: #f3f4f6;
+
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* COLOR NAME */
+.tagName {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+
+  transform: translateX(-50%) rotate(180deg);
+
+  writing-mode: vertical-rl;
+
+  font-size: clamp(10px, 0.8vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+/* =========================================
+   BOTTOM PRODUCT INFO
+========================================= */
+
+.info {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(16px, 3.4vh, 40px);
+
+  z-index: 4;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  gap: clamp(8px, 1.6vh, 16px);
+  padding: 0 16px;
+
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+
+  font-size: clamp(14px, 1.45vw, 24px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  height: clamp(44px, 6.2vh, 64px);
+  padding: 0 clamp(24px, 2.2vw, 36px);
+
+  border-radius: 999px;
+  border: 1.5px solid #111;
+
+  background: rgba(255, 255, 255, 0.9);
+  color: #111;
+
+  font-size: clamp(14px, 1.15vw, 19px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+
+  cursor: pointer;
+
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.pill:hover,
+.pill:focus-visible {
+  background: #111;
+  color: #fff;
+  outline: none;
+}
+
+.toggle {
+  display: inline-flex;
+  padding: 4px;
+
+  border-radius: 999px;
+  border: 1.5px solid #111;
+
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.toggleBtn {
+  height: clamp(36px, 5vh, 54px);
+  padding: 0 clamp(20px, 2vw, 32px);
+
+  border: 0;
+  border-radius: 999px;
+
+  background: transparent;
+
+  font-size: clamp(14px, 1.15vw, 19px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+
+  cursor: pointer;
+
+  transition: background 0.3s ease, color 0.3s ease;
+}
+
+.toggleOn {
+  background: #111;
+  color: #fff;
+}
+
+/* =========================================
+   TABLET
+========================================= */
+
+@media (max-width: 900px) {
+  .closeBtn {
+    top: 76px;
+    left: 14px;
+  }
+
+  .stage {
+    bottom: 36%;
+  }
+
+  .main {
+    --v-h: clamp(230px, 40vh, 380px);
+
+    left: 38%;
+    top: 100px;
+  }
+
+  .mainCentered {
+    left: 50%;
+  }
+
+  .ghostRow {
+    display: none;
+  }
+
+  /* Color cards beside garment, not below platform */
+  .tags {
+    left: 66%;
+    top: 100px;
+    bottom: auto;
+
+    transform: none;
+
+    gap: 8px;
+  }
+
+  .string {
+    height: 55px;
+  }
+
+  .tag {
+    width: 34px;
+    height: 82px;
+    border-radius: 9px;
+  }
+
+  .tagName {
+    font-size: 9px;
+    bottom: 8px;
+  }
+
+  .hole {
+    top: 7px;
+    width: 10px;
+    height: 10px;
+    margin-left: -5px;
+  }
+
+  .arrow {
+    width: 44px;
+    height: 44px;
+    top: 34%;
+  }
+
+  .arrowLeft {
+    left: 8px;
+  }
+
+  .arrowRight {
+    right: 8px;
+  }
+
+  .info {
+    bottom: 14px;
+    gap: 8px;
+  }
+}
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 600px) {
+  .modal {
+    overflow: hidden;
+  }
+
+  .closeBtn {
+    top: 62px;
+    left: 12px;
+
+    height: 36px;
+    padding: 0 13px;
+
+    font-size: 11px;
+  }
+
+  .stage {
+    inset: 0 0 34% 0;
+    overflow: hidden;
+  }
+
+  /* Garment occupies left side */
+  .main {
+    --v-h: clamp(235px, 36vh, 300px);
+
+    left: 37%;
+    top: 105px;
+
+    width: calc(var(--v-h) * 0.72);
+  }
+
+  .mainCentered {
+    left: 50%;
+  }
+
+  /* Vertical color-card row on right */
+  .tags {
+    top: 112px;
+    left: 66%;
+
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+
+    gap: 5px;
+
+    width: 34%;
+    max-width: 34%;
+
+    overflow-x: auto;
+    overflow-y: visible;
+
+    padding: 0 5px 15px 0;
+
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tags::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tagItem {
+    flex: 0 0 29px;
+    min-width: 29px;
+  }
+
+  .string {
+    height: 48px;
+    width: 1px;
+  }
+
+  .tag {
+    width: 29px;
+    height: 76px;
+
+    border-radius: 8px;
+  }
+
+  .hole {
+    top: 6px;
+
+    width: 8px;
+    height: 8px;
+
+    margin-left: -4px;
+  }
+
+  .tagName {
+    bottom: 7px;
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+
+  .tagActive,
+  .tagActive:hover,
+  .tagActive:focus-visible {
+    transform: translateY(-5px);
+
+    box-shadow:
+      0 8px 15px rgba(0, 0, 0, 0.2),
+      0 0 0 2px #fff,
+      0 0 0 3px #111;
+  }
+
+  .arrow {
+    top: 35%;
+
+    width: 38px;
+    height: 38px;
+  }
+
+  .arrowLeft {
+    left: 7px;
+  }
+
+  .arrowRight {
+    right: 7px;
+  }
+
+  .info {
+    bottom: 12px;
+    gap: 8px;
+    padding: 0 10px;
+  }
+
+  .title {
+    font-size: 12px;
+    line-height: 1.35;
+    letter-spacing: 0.035em;
+  }
+
+  .actions {
+    gap: 7px;
+  }
+
+  .pill {
+    height: 42px;
+    padding: 0 17px;
+    font-size: 12px;
+  }
+
+  .toggle {
+    padding: 3px;
+  }
+
+  .toggleBtn {
+    height: 34px;
+    padding: 0 15px;
+    font-size: 11px;
+  }
+}
+
+/* SMALL MOBILE */
+@media (max-width: 380px) {
+  .main {
+    --v-h: 245px;
+
+    left: 36%;
+    top: 100px;
+
+    width: 176px;
+  }
+
+  .mainCentered {
+    left: 50%;
+  }
+
+  .tags {
+    left: 65%;
+    top: 108px;
+    width: 35%;
+    max-width: 35%;
+    gap: 4px;
+  }
+
+  .tagItem {
+    flex-basis: 26px;
+    min-width: 26px;
+  }
+
+  .tag {
+    width: 26px;
+    height: 70px;
+  }
+
+  .string {
+    height: 43px;
+  }
+
+  .tagName {
+    font-size: 7px;
+  }
+
+  .info {
+    bottom: 10px;
+    gap: 7px;
+  }
+
+  .pill {
+    height: 38px;
+    padding: 0 14px;
+    font-size: 11px;
+  }
+}
+
+/* ACCESSIBILITY */
+@media (prefers-reduced-motion: reduce) {
+  .modal,
+  .tagItem,
+  .tag,
+  .layerIn,
+  .layerOut {
+    animation: none;
+  }
+
+  .card {
+    transition-duration: 0.01s;
+  }
+}
+/* =========================================
+   COMPACT MOBILE PRODUCT VIEWER
+========================================= */
+
+@media (max-width: 600px) {
+  .modal {
+    --plat-bottom: 185px;
+    --plat-w: 115vw;
+  }
+
+  /* Garment display area */
+  .stage {
+    inset: 0 0 27% 0;
+    overflow: visible;
+  }
+
+  .main {
+    --v-h: clamp(230px, 34vh, 285px);
+
+    top: 92px;
+    left: 37%;
+    width: calc(var(--v-h) * 0.72);
+  }
+
+  .mainCentered {
+    left: 50%;
+  }
+
+  /* Colour cards */
+  .tags {
+    top: 105px;
+    left: 66%;
+    bottom: auto;
+    gap: 5px;
+  }
+
+  .tagItem {
+    flex: 0 0 29px;
+  }
+
+  .string {
+    height: 42px;
+  }
+
+  .tag {
+    width: 29px;
+    height: 74px;
+  }
+
+  /* Navigation arrows */
+  .arrow {
+    top: 32%;
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Bottom controls: bring them closer to garment/platform */
+  .info {
+    bottom: 100px;
+    gap: 7px;
+    padding: 0 10px;
+  }
+
+  .title {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .actions {
+    gap: 7px;
+  }
+
+  .pill {
+    height: 38px;
+    padding: 0 15px;
+    font-size: 11px;
+  }
+
+  .toggle {
+    padding: 3px;
+  }
+
+  .toggleBtn {
+    height: 32px;
+    padding: 0 14px;
+    font-size: 10px;
+  }
+
+  .closeBtn {
+    top: 58px;
+    left: 12px;
+    height: 34px;
+    font-size: 10px;
+  }
+}
+
+/* SMALL MOBILE */
+@media (max-width: 380px) {
+  .modal {
+    --plat-bottom: 175px;
+    --plat-w: 120vw;
+  }
+
+  .main {
+    --v-h: 235px;
+
+    top: 90px;
+    left: 36%;
+    width: 170px;
+  }
+
+  .mainCentered {
+    left: 50%;
+  }
+
+  .tags {
+    top: 100px;
+    left: 65%;
+  }
+
+  .string {
+    height: 38px;
+  }
+
+  .tag {
+    width: 26px;
+    height: 68px;
+  }
+
+  .info {
+    bottom: 95px;
+    gap: 6px;
+  }
+
+  .title {
+    font-size: 10px;
+  }
+
+  .pill {
+    height: 36px;
+    padding: 0 12px;
+    font-size: 10px;
+  }
+
+  .toggleBtn {
+    height: 30px;
+    padding: 0 12px;
+  }
+}

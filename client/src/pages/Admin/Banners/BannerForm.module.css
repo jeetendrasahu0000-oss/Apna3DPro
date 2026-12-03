@@ -1,0 +1,565 @@
+/*
+  Palette
+  ink    #1d2521
+  muted  #6b7570
+  moss   #2f4a3c
+  stone  #eef0ee
+  line   #dfe3e0
+  sale   #a3382f
+*/
+
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  color: #1d2521;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.container *,
+.container *::before,
+.container *::after {
+  box-sizing: border-box;
+}
+
+.container button,
+.container input,
+.container select,
+.container textarea {
+  font-family: inherit;
+}
+
+/* =====================================
+   HEADER
+===================================== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.eyebrow {
+  display: block;
+  color: #2f4a3c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.header h1 {
+  margin: 4px 0 3px;
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.header p {
+  margin: 0;
+  color: #6b7570;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.backButton {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #fff;
+  color: #2f4a3c;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.backButton:hover:not(:disabled) {
+  background: #f3f5f4;
+}
+
+.backButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   ALERT
+===================================== */
+.error {
+  padding: 11px 13px;
+  border: 1px solid #e6c3bf;
+  border-radius: 10px;
+  background: #fbf1f0;
+  color: #a3382f;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* =====================================
+   LAYOUT
+===================================== */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.formColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.previewColumn {
+  min-width: 0;
+  order: -1; /* mobile: preview upar */
+}
+
+/* =====================================
+   CARD
+===================================== */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #dfe3e0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.card h2,
+.previewCard h2 {
+  margin: 0;
+  font-family: 'Playfair Display', serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.helpText {
+  margin: -6px 0 0;
+  color: #7a5a2f;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.card > small {
+  margin-top: -4px;
+  color: #6b7570;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* =====================================
+   FIELDS
+===================================== */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field label {
+  color: #6b7570;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.field small {
+  color: #9aa49f;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.field input[type='text'],
+.field input[type='url'],
+.field input[type='number'],
+.field input[type='datetime-local'],
+.field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #fff;
+  color: #1d2521;
+  font-size: 16px; /* iOS zoom rokne ke liye */
+  font-weight: 400;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.field textarea {
+  min-height: 88px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.field input::placeholder,
+.field textarea::placeholder {
+  color: #9aa49f;
+}
+
+.field input:focus,
+.field textarea:focus {
+  border-color: #2f4a3c;
+  box-shadow: 0 0 0 3px rgba(47, 74, 60, 0.15);
+}
+
+.field input:disabled,
+.field input[readonly] {
+  background: #eef0ee;
+  color: #6b7570;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   IMAGE UPLOAD
+===================================== */
+.uploadButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px dashed #2f4a3c;
+  border-radius: 10px;
+  background: #f3f7f5;
+  color: #2f4a3c;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.uploadButton:hover:not(:disabled) {
+  background: #e3ece7;
+}
+
+.uploadButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.uploadPreview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.uploadPreview img {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  border-radius: 8px;
+  background: #eef0ee;
+  object-fit: cover;
+  object-position: center;
+}
+
+.uploadPreview button {
+  min-height: 38px;
+  border: 1px solid #e6c3bf;
+  border-radius: 9px;
+  background: #fff;
+  color: #a3382f;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.uploadPreview button:hover:not(:disabled) {
+  background: #fbf1f0;
+}
+
+.uploadPreview button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   FORM ACTIONS
+===================================== */
+.formActions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+}
+
+.cancelButton {
+  min-height: 46px;
+  padding: 0 16px;
+  border: 1px solid #e6c3bf;
+  border-radius: 10px;
+  background: #fff;
+  color: #a3382f;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.cancelButton:hover:not(:disabled) {
+  background: #fbf1f0;
+}
+
+.saveButton {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 10px;
+  background: #2f4a3c;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.saveButton:hover:not(:disabled) {
+  background: #1d2521;
+}
+
+.cancelButton:disabled,
+.saveButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =====================================
+   LIVE PREVIEW
+===================================== */
+.previewCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #dfe3e0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.previewTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #eef0ee;
+}
+
+.previewTabs button {
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b7570;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.previewTabs button:hover {
+  color: #1d2521;
+}
+
+.previewTabs .selectedTab {
+  background: #fff;
+  color: #2f4a3c;
+  box-shadow: 0 1px 3px rgba(29, 37, 33, 0.1);
+}
+
+.desktopPreview,
+.mobilePreview {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #eef0ee;
+}
+
+.desktopPreview {
+  aspect-ratio: 16 / 7;
+}
+
+.mobilePreview {
+  max-width: 240px;
+  margin: 0 auto;
+  aspect-ratio: 3 / 4;
+}
+
+.desktopPreview img,
+.mobilePreview img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.imagePlaceholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  color: #9aa49f;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.previewOverlay {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 28px 14px 12px;
+  background: linear-gradient(to top, rgba(29, 37, 33, 0.78), rgba(29, 37, 33, 0));
+  color: #fff;
+}
+
+.previewOverlay h3 {
+  margin: 0;
+  font-family: 'Playfair Display', serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.previewOverlay p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  opacity: 0.9;
+}
+
+.previewOverlay span {
+  display: inline-flex;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fff;
+  color: #2f4a3c;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.previewInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid #eef0ee;
+}
+
+.previewInfo span {
+  color: #6b7570;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.backButton:focus-visible,
+.uploadButton:focus-visible,
+.uploadPreview button:focus-visible,
+.cancelButton:focus-visible,
+.saveButton:focus-visible,
+.previewTabs button:focus-visible {
+  outline: 2px solid #2f4a3c;
+  outline-offset: 2px;
+}
+
+/* =====================================
+   TABLET (>= 700px)
+===================================== */
+@media (min-width: 700px) {
+  .header h1 {
+    font-size: 28px;
+  }
+
+  .card,
+  .previewCard {
+    padding: 20px;
+  }
+
+  .formActions {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  .cancelButton,
+  .saveButton {
+    min-width: 140px;
+  }
+
+  .uploadPreview {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .uploadPreview img {
+    width: 160px;
+    max-height: 90px;
+    flex: none;
+  }
+
+  .uploadPreview button {
+    flex: 1;
+  }
+}
+
+/* =====================================
+   DESKTOP (>= 1024px): preview sticky right
+===================================== */
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 18px;
+  }
+
+  .previewColumn {
+    order: 0;
+    position: sticky;
+    top: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field input,
+  .field textarea,
+  .uploadButton,
+  .uploadPreview button,
+  .saveButton,
+  .cancelButton,
+  .backButton,
+  .previewTabs button {
+    transition: none;
+  }
+}

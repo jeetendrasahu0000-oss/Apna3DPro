@@ -1,0 +1,452 @@
+/*
+  Palette
+  ink    #1d2521
+  muted  #6b7570
+  moss   #2f4a3c
+  stone  #eef0ee
+  line   #dfe3e0
+  sale   #a3382f
+*/
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  color: #1d2521;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.page *,
+.page *::before,
+.page *::after {
+  box-sizing: border-box;
+}
+
+.page button,
+.page input,
+.page select,
+.page textarea {
+  font-family: inherit;
+}
+
+/* =====================================
+   HEADING
+===================================== */
+.eyebrow {
+  display: block;
+  color: #2f4a3c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.sectionHeading h2 {
+  margin: 4px 0 3px;
+  font-family: 'Playfair Display', serif;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.sectionHeading p {
+  margin: 0;
+  color: #6b7570;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* =====================================
+   ALERTS
+===================================== */
+.error,
+.success {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.success svg {
+  flex: none;
+}
+
+.error {
+  border: 1px solid #e6c3bf;
+  background: #fbf1f0;
+  color: #a3382f;
+}
+
+.success {
+  border: 1px solid #cfdcd4;
+  background: #eef3f0;
+  color: #2f4a3c;
+}
+
+/* =====================================
+   FORM + PANELS
+===================================== */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #dfe3e0;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #eef0ee;
+}
+
+.sectionIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #eef0ee;
+  color: #2f4a3c;
+}
+
+.panelHeader h3 {
+  margin: 0;
+  font-family: 'Playfair Display', serif;
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.panelHeader p {
+  margin: 3px 0 0;
+  color: #6b7570;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* =====================================
+   FIELDS
+===================================== */
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field label,
+.fieldLabel {
+  color: #6b7570;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #fff;
+  color: #1d2521;
+  font-size: 16px; /* iOS zoom roakne ke liye */
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.input,
+.select {
+  min-height: 44px;
+}
+
+.textarea {
+  min-height: 90px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: #9aa49f;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: #2f4a3c;
+  box-shadow: 0 0 0 3px rgba(47, 74, 60, 0.15);
+}
+
+.field small {
+  color: #8d9791;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* Free shipping (disabled) */
+.disabledField {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #f3f5f4;
+  color: #6b7570;
+  font-size: 13.5px;
+}
+
+.disabledBadge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f7e4e2;
+  color: #a3382f;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Return policy */
+.policyBox {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid #dfe3e0;
+  border-left: 3px solid #2f4a3c;
+  border-radius: 10px;
+  background: #f3f5f4;
+}
+
+.policyBox strong {
+  font-size: 13.5px;
+}
+
+.policyBox span {
+  color: #6b7570;
+  font-size: 12px;
+}
+
+/* Social media */
+.socialInput {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #dfe3e0;
+  border-radius: 10px;
+  background: #fff;
+  color: #2f4a3c;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.socialInput:focus-within {
+  border-color: #2f4a3c;
+  box-shadow: 0 0 0 3px rgba(47, 74, 60, 0.15);
+}
+
+.socialInput svg {
+  flex: none;
+}
+
+.socialInput input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #1d2521;
+  font-size: 16px;
+}
+
+.socialInput input::placeholder {
+  color: #9aa49f;
+}
+
+/* =====================================
+   SAVE BAR (mobile: neeche chipka hua)
+===================================== */
+.footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 -14px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #dfe3e0;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+}
+
+.footerText {
+  display: none;
+}
+
+.footerText strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.footerText p {
+  margin: 3px 0 0;
+  color: #6b7570;
+  font-size: 12px;
+}
+
+.saveButton {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 10px;
+  background: #2f4a3c;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.saveButton:hover:not(:disabled) {
+  background: #1d2521;
+}
+
+.saveButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.saveButton:focus-visible {
+  outline: 2px solid #2f4a3c;
+  outline-offset: 3px;
+}
+
+/* =====================================
+   LOADING
+===================================== */
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 220px;
+  border: 1px solid #dfe3e0;
+  border-radius: 12px;
+  background: #fff;
+  color: #6b7570;
+  font-size: 13px;
+}
+
+.loading p {
+  margin: 0;
+}
+
+.loader {
+  width: 26px;
+  height: 26px;
+  border: 3px solid #dfe3e0;
+  border-top-color: #2f4a3c;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =====================================
+   TABLET (>= 700px)
+===================================== */
+@media (min-width: 700px) {
+  .page {
+    gap: 16px;
+  }
+
+  .sectionHeading h2 {
+    font-size: 24px;
+  }
+
+  .panel {
+    padding: 22px;
+  }
+
+  .formGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 18px;
+  }
+
+  .full {
+    grid-column: 1 / -1;
+  }
+
+  /* Footer ab normal card, sticky nahi */
+  .footer {
+    position: static;
+    margin: 0;
+    padding: 16px 20px;
+    border: 1px solid #dfe3e0;
+    border-radius: 12px;
+    background: #fff;
+    backdrop-filter: none;
+  }
+
+  .footerText {
+    display: block;
+  }
+
+  .saveButton {
+    flex: none;
+    min-width: 170px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader {
+    animation-duration: 1.6s;
+  }
+
+  .input,
+  .select,
+  .textarea,
+  .socialInput,
+  .saveButton {
+    transition: none;
+  }
+}
