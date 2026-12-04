@@ -1,8 +1,8 @@
-
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FiArrowUpRight } from 'react-icons/fi';
+import { FiArrowUpRight, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
+import useAutoCarousel from './useAutoCarousel.js';
 import styles from './NewArrivals.module.css';
 
 const API_URL = import.meta.env.VITE_API_URL.replace(/\/$/, '');
@@ -35,10 +35,15 @@ export default function NewArrivals() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  const carousel = useAutoCarousel({
+    ready: !loading,
+    count: products.length,
+  });
+
   useEffect(() => {
     let mounted = true;
 
-    const fetchNewArrivals = async () => {
+    const fetchProducts = async () => {
       try {
         const response = await fetch(
           `${API_URL}/products?sort=newest&limit=8`,
@@ -68,7 +73,7 @@ export default function NewArrivals() {
       }
     };
 
-    fetchNewArrivals();
+    fetchProducts();
 
     return () => {
       mounted = false;
@@ -78,7 +83,12 @@ export default function NewArrivals() {
   if (!loading && products.length === 0) return null;
 
   return (
-    <section className={styles.section} aria-labelledby="arrivals-heading">
+    <section
+      ref={carousel.sectionRef}
+      className={styles.section}
+      aria-labelledby="arrivals-heading"
+      {...carousel.sectionProps}
+    >
       <div className={styles.container}>
         <div className={styles.heading}>
           <div>
@@ -86,27 +96,55 @@ export default function NewArrivals() {
             <p>Fresh styles, just added.</p>
           </div>
 
-          <Link to="/shop" className={styles.viewAll}>
-            View all
-            <FiArrowUpRight
-              aria-hidden="true"
-              className={styles.viewAllIcon}
-            />
-          </Link>
+          <div className={styles.actions}>
+            <div className={styles.arrows}>
+              <button
+                type="button"
+                className={styles.arrow}
+                onClick={() => carousel.handleArrow(-1)}
+                disabled={!carousel.canPrev}
+                aria-label="Previous products"
+              >
+                <FiChevronLeft aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                className={styles.arrow}
+                onClick={() => carousel.handleArrow(1)}
+                disabled={!carousel.canNext}
+                aria-label="Next products"
+              >
+                <FiChevronRight aria-hidden="true" />
+              </button>
+            </div>
+
+            <Link to="/shop" className={styles.viewAll}>
+              View all
+              <FiArrowUpRight
+                aria-hidden="true"
+                className={styles.viewAllIcon}
+              />
+            </Link>
+          </div>
         </div>
 
         {loading ? (
-          <div className={styles.grid} aria-hidden="true">
+          <ul className={styles.track} aria-hidden="true">
             {[1, 2, 3, 4].map((item) => (
-              <div className={styles.skeletonCard} key={item}>
+              <li className={styles.slide} key={item}>
                 <div className={styles.skeletonImage} />
                 <div className={styles.skeletonShort} />
                 <div className={styles.skeletonLine} />
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : (
-          <ul className={styles.grid}>
+          <ul
+            ref={carousel.trackRef}
+            className={styles.track}
+            {...carousel.trackProps}
+          >
             {products.map((product) => {
               const image = getImage(product);
               const title = product.title || product.name;
@@ -126,10 +164,11 @@ export default function NewArrivals() {
                 product.category?.name || product.category || '';
 
               return (
-                <li key={product._id}>
+                <li className={styles.slide} key={product._id}>
                   <Link
                     to={`/product/${product.slug}`}
                     className={styles.productCard}
+                    draggable="false"
                   >
                     <div className={styles.imageWrapper}>
                       {image ? (
@@ -137,6 +176,7 @@ export default function NewArrivals() {
                           src={image}
                           alt={title}
                           loading="lazy"
+                          draggable="false"
                           className={styles.productImage}
                         />
                       ) : (
@@ -165,7 +205,6 @@ export default function NewArrivals() {
 
                       <div className={styles.priceRow}>
                         <strong>{formatPrice(finalPrice)}</strong>
-
                         {hasDiscount && <del>{formatPrice(price)}</del>}
                       </div>
                     </div>

@@ -50,6 +50,42 @@
   line-height: 1.5;
 }
 
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-shrink: 0;
+}
+
+.arrows {
+  display: flex;
+  gap: 8px;
+}
+
+.arrow {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid #dfe3e0;
+  border-radius: 50%;
+  background: #fff;
+  color: #1d2521;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.arrow svg {
+  width: 18px;
+  height: 18px;
+}
+
+.arrow:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
 .viewAll {
   display: inline-flex;
   align-items: center;
@@ -78,21 +114,45 @@
 }
 
 .viewAll:focus-visible,
-.productCard:focus-visible {
+.productCard:focus-visible,
+.arrow:focus-visible {
   outline: 2px solid #2f4a3c;
-  outline-offset: 4px;
+  outline-offset: 3px;
   border-radius: 6px;
 }
 
-/* GRID */
+.arrow:focus-visible {
+  border-radius: 50%;
+}
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 26px 18px;
-  margin: 0;
-  padding: 0;
+/* TRACK: left <-> right scroll */
+
+.track {
+  --gap: 18px;
+  --visible: 4;
+
+  display: flex;
+  gap: var(--gap);
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-padding-left: 4px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
   list-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.slide {
+  flex: 0 0 calc((100% - (var(--visible) - 1) * var(--gap)) / var(--visible));
+  min-width: 0;
+  scroll-snap-align: start;
 }
 
 .productCard {
@@ -101,6 +161,7 @@
   color: inherit;
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-drag: none;
 }
 
 /* IMAGE */
@@ -112,6 +173,7 @@
   overflow: hidden;
   border-radius: 10px;
   background: #e9ecea;
+  transition: transform 0.2s ease;
 }
 
 .productImage {
@@ -121,6 +183,7 @@
   object-fit: cover;
   object-position: center top;
   transition: transform 0.5s ease;
+  -webkit-user-drag: none;
 }
 
 .imageFallback {
@@ -207,14 +270,16 @@
   .productCard:hover h3 {
     color: #2f4a3c;
   }
+
+  .arrow:hover:not(:disabled) {
+    border-color: #2f4a3c;
+    background: #2f4a3c;
+    color: #fff;
+  }
 }
 
 .productCard:active .imageWrapper {
   transform: scale(0.98);
-}
-
-.imageWrapper {
-  transition: transform 0.2s ease;
 }
 
 /* LOADING */
@@ -260,13 +325,13 @@
     padding: 36px 4% 44px;
   }
 
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 22px 14px;
+  .track {
+    --gap: 14px;
+    --visible: 3;
   }
 }
 
-/* MOBILE: 2 columns, tight and easy to tap */
+/* MOBILE: swipe, next card thoda dikhta hai */
 
 @media (max-width: 600px) {
   .section {
@@ -287,6 +352,10 @@
     font-size: 12px;
   }
 
+  .arrows {
+    display: none;
+  }
+
   .viewAll {
     min-height: 36px;
     padding-bottom: 0;
@@ -294,9 +363,9 @@
     font-size: 12.5px;
   }
 
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px 10px;
+  .track {
+    --gap: 10px;
+    --visible: 2.25;
   }
 
   .imageWrapper {
@@ -345,8 +414,8 @@
     display: none;
   }
 
-  .grid {
-    gap: 16px 8px;
+  .track {
+    --gap: 8px;
   }
 
   .productInfo h3 {
@@ -359,7 +428,8 @@
 @media (prefers-reduced-motion: reduce) {
   .productImage,
   .imageWrapper,
-  .viewAll {
+  .viewAll,
+  .arrow {
     transition: none;
   }
 
