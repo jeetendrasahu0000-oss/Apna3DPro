@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { FiArrowUpRight } from 'react-icons/fi';
 
+import modelImg from '../../assets/Stylish APNA Menswear Model Cutout.png';
 import styles from './FabricBanner.module.css';
 
 const VERTEX_SHADER = `
@@ -299,7 +300,7 @@ export default function FabricBanner() {
           <div className={styles.modelArea}>
             <img
               className={styles.model}
-              src="../../../public/Stylish APNA Menswear Model Cutout.png"
+              src={modelImg?.src || modelImg}
               alt="APNA MENS WEAR model"
               loading="lazy"
             />
