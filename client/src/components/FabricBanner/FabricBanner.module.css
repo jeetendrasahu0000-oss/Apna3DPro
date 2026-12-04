@@ -1,0 +1,451 @@
+/* =========================================
+   OUTER TRANSPARENT CONTAINER
+========================================= */
+
+.banner {
+  position: relative;
+  width: 100%;
+  padding: 100px 0;
+  margin: 0;
+  background: transparent;
+  overflow-x: clip;
+  overflow-y: visible;
+  isolation: isolate;
+}
+
+/* =========================================
+   FULL WIDTH RED PANEL
+========================================= */
+
+.innerPanel {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  min-height: 450px;
+  margin: 0;
+  background:
+    linear-gradient(
+      110deg,
+      #900719 0%,
+      #c91832 48%,
+      #970a20 100%
+    );
+  overflow: visible;
+  isolation: isolate;
+}
+
+/* =========================================
+   BACKGROUND 3D SILKY CLOTH
+========================================= */
+
+.backgroundGlow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      110deg,
+      #900719 0%,
+      #c91832 48%,
+      #970a20 100%
+    );
+}
+
+.silkCanvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* =========================================
+   MAIN CONTENT
+========================================= */
+
+.content {
+  position: relative;
+  width: 100%;
+  max-width: 1600px;
+  min-height: 450px;
+  margin: auto;
+  padding: 45px 4%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+}
+
+/* =========================================
+   LEFT TEXT
+========================================= */
+
+.leftText {
+  position: relative;
+  z-index: 6;
+  width: 100%;
+}
+
+.eyebrow {
+  display: block;
+  max-width: 240px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  color: rgba(255, 255, 255, 0.92);
+  margin-bottom: 20px;
+}
+
+.percentage {
+  margin: 0;
+  font-size: clamp(80px, 10vw, 155px);
+  line-height: 0.88;
+  font-weight: 700;
+  letter-spacing: -4.5px;
+  color: #fff;
+}
+
+/* =========================================
+   MODEL OVERLAPPING RED PANEL
+========================================= */
+
+.modelArea {
+  position: absolute;
+  left: 46%;
+  top: -105px;
+  bottom: -105px;
+  width: 35%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.model {
+  position: relative;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 18px 20px rgba(0, 0, 0, 0.2));
+  animation: modelFloat 5s ease-in-out infinite;
+}
+
+/* =========================================
+   RIGHT TEXT
+========================================= */
+
+.rightText {
+  position: relative;
+  z-index: 7;
+  width: 100%;
+  max-width: 430px;
+  margin-left: auto;
+  text-align: right;
+}
+
+.quality {
+  margin: 0;
+  font-size: clamp(65px, 8vw, 125px);
+  line-height: 0.92;
+  font-weight: 700;
+  letter-spacing: -3.5px;
+  color: #fff;
+}
+
+.rightText p {
+  margin-top: 22px;
+  font-size: 12px;
+  line-height: 1.8;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* =========================================
+   SHOP BUTTON
+========================================= */
+
+.shopButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 13px 22px;
+  margin-top: 20px;
+  color: #9e0b1f;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  box-shadow: 0 10px 24px rgba(55, 2, 10, 0.28);
+  transition:
+    transform 0.25s ease,
+    background-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.shopButton:hover {
+  background: #fff3f5;
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px rgba(55, 2, 10, 0.36);
+}
+
+.buttonIcon {
+  font-size: 17px;
+  flex-shrink: 0;
+  transition: transform 0.25s ease;
+}
+
+.shopButton:hover .buttonIcon {
+  transform: translate(3px, -3px);
+}
+
+/* =========================================
+   ANIMATIONS
+========================================= */
+
+@keyframes modelFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+/* =========================================
+   TABLET
+========================================= */
+
+@media (max-width: 900px) and (min-width: 551px) {
+  .banner {
+    padding: 80px 0;
+  }
+
+  .innerPanel,
+  .content {
+    min-height: 390px;
+  }
+
+  .content {
+    padding: 35px 3%;
+  }
+
+  .leftText {
+    width: 90%;
+  }
+
+  .percentage {
+    font-size: clamp(65px, 9vw, 100px);
+    letter-spacing: -3px;
+  }
+
+  .modelArea {
+    left: 45%;
+    top: -80px;
+    bottom: -80px;
+    width: 38%;
+  }
+
+  .model {
+    height: 115%;
+  }
+
+  .rightText {
+    width: 36%;
+  }
+
+  .quality {
+    font-size: clamp(48px, 6vw, 75px);
+    letter-spacing: -2px;
+  }
+
+  .rightText p {
+    font-size: 9px;
+  }
+
+  .shopButton {
+    padding: 11px 16px;
+    gap: 8px;
+    font-size: 9px;
+  }
+
+  .buttonIcon {
+    font-size: 15px;
+  }
+}
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media (max-width: 550px) {
+  .banner {
+    padding: 75px 0;
+  }
+
+  .innerPanel {
+    width: 100%;
+    min-height: 330px;
+  }
+
+  .content {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 330px;
+    min-height: 330px;
+    padding: 0;
+  }
+
+  /* MODEL RIGHT SIDE (shifted ~12px right) */
+  .modelArea {
+    position: absolute;
+    left: auto;
+    right: -20px;
+    top: -150px;
+    bottom: -90px;
+    width: calc(68% + 50px);
+    transform: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 5;
+  }
+
+  .model {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    object-fit: contain;
+    object-position: bottom center;
+    filter: drop-shadow(0 15px 18px rgba(0, 0, 0, 0.22));
+  }
+
+  /* LEFT TOP TEXT */
+  .leftText {
+    position: absolute;
+    top: 32px;
+    left: 15px;
+    width: 58%;
+    z-index: 7;
+  }
+
+  .eyebrow {
+    max-width: 175px;
+    font-size: 8px;
+    line-height: 1.5;
+    font-weight: 600;
+    letter-spacing: 0.7px;
+    margin-bottom: 10px;
+  }
+
+  .percentage {
+    font-size: clamp(52px, 15vw, 68px);
+    font-weight: 700;
+    letter-spacing: -2px;
+  }
+
+  /* LEFT BOTTOM QUALITY */
+  .rightText {
+    position: absolute;
+    left: 15px;
+    bottom: 22px;
+    width: 62%;
+    margin: 0;
+    text-align: left;
+    z-index: 7;
+  }
+
+  .quality {
+    font-size: clamp(36px, 10vw, 47px);
+    font-weight: 700;
+    letter-spacing: -1.5px;
+  }
+
+  .rightText p {
+    margin-top: 10px;
+    font-size: 7.5px;
+    font-weight: 500;
+    line-height: 1.6;
+    letter-spacing: 0.5px;
+  }
+
+  .shopButton {
+    padding: 10px 15px;
+    margin-top: 12px;
+    gap: 8px;
+    font-size: 8.5px;
+    font-weight: 600;
+    letter-spacing: 0.9px;
+    box-shadow: 0 6px 16px rgba(55, 2, 10, 0.28);
+  }
+
+  .buttonIcon {
+    font-size: 14px;
+  }
+}
+
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
+@media (max-width: 380px) {
+  .banner {
+    padding: 65px 0;
+  }
+
+  .innerPanel,
+  .content {
+    min-height: 315px;
+  }
+
+  .content {
+    height: 315px;
+  }
+
+  .modelArea {
+    top: -135px;
+    bottom: -85px;
+    width: calc(66% + 50px);
+    right: -20px;
+  }
+
+  .leftText {
+    top: 30px;
+    left: 11px;
+  }
+
+  .percentage {
+    font-size: 52px;
+  }
+
+  .rightText {
+    left: 11px;
+    bottom: 22px;
+    width: 65%;
+  }
+
+  .quality {
+    font-size: 36px;
+  }
+}
+
+/* =========================================
+   ACCESSIBILITY
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .model {
+    animation: none !important;
+  }
+}

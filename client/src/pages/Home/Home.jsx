@@ -25,6 +25,7 @@ import { products } from '../../data/products.js';
 import { DEFAULT_CAPTION } from '../../config.js';
 
 import AnnouncementBar from '../../components/layout/AnnouncementBar/AnnouncementBar.jsx';
+import FabricBanner from '../../components/FabricBanner/FabricBanner.jsx';
 
 export default function Home() {
   const [hovered, setHovered] = useState(null);
@@ -124,6 +125,7 @@ export default function Home() {
           {/* NEW ARRIVALS */}
 
           <NewArrivals />
+          <FabricBanner/>
 
         </div>
       </main>
