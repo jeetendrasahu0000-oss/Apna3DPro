@@ -6,6 +6,7 @@ import { VIEWER_FADE_MS } from '../../config.js';
 import { textOn } from '../../utils/color.js';
 import { getInfo, getSources } from '../../utils/product.js';
 import { resolveSources } from '../../utils/imageLoader.js';
+import { FiArrowUpRight } from 'react-icons/fi';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -381,9 +382,10 @@ export default function ProductViewer({ products, startIndex, onClose }) {
               </button>
             </div>
           )}
-          <a className={styles.pill} href="/collections?cat=all">
-            SHOP ALL <span aria-hidden="true">↗</span>
-          </a>
+        <a className={styles.pill} href="/collections?cat=all">
+  SHOP ALL
+  <FiArrowUpRight className={styles.shopIcon} />
+</a>
         </div>
       </div>
     </div>

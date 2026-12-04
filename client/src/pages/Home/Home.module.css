@@ -281,3 +281,22 @@
     transition: none;
   }
 }
+
+.shopIcon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke-width: 2.3;
+  transition: transform 0.25s ease;
+}
+
+.shopAll:hover .shopIcon {
+  transform: translate(3px, -3px);
+}
+
+@media (max-width: 720px) {
+  .shopIcon {
+    width: 16px;
+    height: 16px;
+  }
+}

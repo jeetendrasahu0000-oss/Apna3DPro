@@ -15,6 +15,10 @@ import BestSellerSection from '../../components/Home/BestSellerSection.jsx';
 import FeaturedProducts from '../../components/Home/FeaturedProducts.jsx';
 import NewArrivals from '../../components/Home/NewArrivals.jsx';
 
+import { FiArrowUpRight } from 'react-icons/fi';
+
+
+
 import PromotionalBanners from '../../components/PromotionalBanners/PromotionalBanners.jsx';
 
 import { products } from '../../data/products.js';
@@ -73,9 +77,13 @@ export default function Home() {
               {caption}
             </h1>
 
-            <Link className={styles.shopAll} to="/shop">
-              SHOP ALL <span aria-hidden="true">↗</span>
-            </Link>
+          <Link className={styles.shopAll} to="/shop">
+  SHOP ALL
+  <FiArrowUpRight
+    className={styles.shopIcon}
+    aria-hidden="true"
+  />
+</Link>
           </div>
         </section>
 
