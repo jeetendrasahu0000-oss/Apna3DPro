@@ -365,6 +365,10 @@
 
 /* MOBILE */
 @media (max-width: 600px) {
+  /* MOBILE: Hide top Account and Cart, keep Search */
+.icons > a {
+  display: none;
+}
   .nav {
     top: max(10px, env(safe-area-inset-top));
     padding: 0 10px;
