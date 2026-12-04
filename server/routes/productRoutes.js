@@ -6,6 +6,7 @@ import {
   getAdminProductById,
   getBestSellers,
   getProduct,
+  getRelatedProducts,
   createProduct,
   updateProduct,
   deleteProduct,
@@ -33,6 +34,9 @@ router.get('/best-sellers', getBestSellers);
 
 router.get('/', getProducts);
 
+// Related products must be before /:slug.
+router.get('/:slug/related', getRelatedProducts);
+
 // ---------------------------------------------
 // ADMIN PRODUCT ROUTES
 // ---------------------------------------------
@@ -52,7 +56,6 @@ router.get(
 );
 
 // Upload multiple images before product creation.
-// FormData field name: images
 router.post(
   '/upload-images',
   protect,

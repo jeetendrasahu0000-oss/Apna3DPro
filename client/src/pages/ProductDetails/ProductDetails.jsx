@@ -10,6 +10,7 @@ import {
 } from 'react-icons/fi';
 
 import { api } from '../../api/client.js';
+import RelatedProducts from './RelatedProducts.jsx';
 
 import SEO from '../../components/SEO/SEO.jsx';
 import ProductSEO from '../../components/SEO/ProductSEO.jsx';
@@ -867,9 +868,7 @@ export default function ProductDetails() {
                   </>
                 )}
 
-                <span className={styles.perPiece}>
-                  per piece
-                </span>
+             
               </div>
 
               {(product.description || product.fabric) && (
@@ -1105,6 +1104,7 @@ export default function ProductDetails() {
               </div>
             </section>
           </div>
+          <RelatedProducts slug={product.slug}/>
         </div>
       </main>
     </>

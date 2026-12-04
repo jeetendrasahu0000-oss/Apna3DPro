@@ -1059,3 +1059,265 @@ export const getAdminProductById = async (req, res) => {
     });
   }
 };
+
+// ---------------------------------------------
+// PUBLIC: RELATED PRODUCTS
+// GET /api/products/:slug/related
+// ---------------------------------------------
+
+export const getRelatedProducts = async (req, res) => {
+  try {
+    const currentProduct = await Product.findOne({
+      slug: slugify(req.params.slug),
+      source: 'admin',
+      isActive: true,
+      status: 'published',
+    })
+      .populate('categoryId', 'name slug')
+      .populate('subcategoryId', 'name slug')
+      .lean();
+
+    if (!currentProduct) {
+      return res.status(404).json({
+        success: false,
+        message: 'Product not found.',
+      });
+    }
+
+    const currentId = currentProduct._id;
+
+    const currentCategoryId =
+      currentProduct.categoryId?._id ||
+      currentProduct.categoryId;
+
+    const currentSubcategoryId =
+      currentProduct.subcategoryId?._id ||
+      currentProduct.subcategoryId;
+
+    const currentPrice = Number(
+      currentProduct.discountPrice > 0
+        ? currentProduct.discountPrice
+        : currentProduct.pricePerPiece ||
+          currentProduct.price ||
+          0
+    );
+
+    const currentFabric = String(
+      currentProduct.fabric || ''
+    ).trim().toLowerCase();
+
+    const categoryName = String(
+      currentProduct.categoryId?.name ||
+      currentProduct.category ||
+      ''
+    ).toLowerCase();
+
+    // Fetch active categories for complementary products.
+    const categories = await Category.find({
+      isActive: true,
+    }).select('_id name slug').lean();
+
+    const getCategoryGroup = (value = '') => {
+      const text = String(value).toLowerCase();
+
+      if (/t.?shirts?|tshirt/.test(text)) return 'upper';
+      if (/shirts?/.test(text)) return 'shirt';
+      if (/bottom|pants|trouser|jeans|jogger|track/.test(text)) {
+        return 'bottom';
+      }
+      if (/shorts?/.test(text)) return 'shorts';
+      if (/jacket|winter|hoodie|sweatshirt/.test(text)) {
+        return 'outerwear';
+      }
+      if (/co.?ord/.test(text)) return 'coord';
+
+      return 'other';
+    };
+
+    const currentGroup = getCategoryGroup(categoryName);
+
+    const outfitMap = {
+      upper: ['bottom', 'shorts', 'outerwear'],
+      shirt: ['bottom', 'shorts', 'outerwear'],
+      bottom: ['upper', 'shirt', 'outerwear'],
+      shorts: ['upper', 'shirt'],
+      outerwear: ['upper', 'shirt', 'bottom'],
+      coord: ['outerwear'],
+      other: ['upper', 'bottom'],
+    };
+
+    const complementaryGroups =
+      outfitMap[currentGroup] || outfitMap.other;
+
+    const complementaryCategoryIds = categories
+      .filter((category) =>
+        complementaryGroups.includes(
+          getCategoryGroup(
+            `${category.name} ${category.slug}`
+          )
+        )
+      )
+      .map((category) => category._id);
+
+    const baseFilter = {
+      _id: { $ne: currentId },
+      source: 'admin',
+      isActive: true,
+      status: 'published',
+    };
+
+    const candidates = await Product.find(baseFilter)
+      .populate('categoryId', 'name slug')
+      .populate('subcategoryId', 'name slug')
+      .sort({ createdAt: -1 })
+      .limit(150)
+      .lean();
+
+    const usedIds = new Set();
+
+    const uniqueProducts = (products, limit = 4) => {
+      return products
+        .filter((product) => {
+          const id = String(product._id);
+
+          if (usedIds.has(id)) return false;
+
+          usedIds.add(id);
+          return true;
+        })
+        .slice(0, limit);
+    };
+
+    // 1. Related products: same subcategory first,
+    // then same category.
+    const sameSubcategory = currentSubcategoryId
+      ? candidates.filter(
+          (product) =>
+            String(
+              product.subcategoryId?._id ||
+              product.subcategoryId ||
+              ''
+            ) === String(currentSubcategoryId)
+        )
+      : [];
+
+    const sameCategory = currentCategoryId
+      ? candidates.filter(
+          (product) =>
+            String(
+              product.categoryId?._id ||
+              product.categoryId ||
+              ''
+            ) === String(currentCategoryId)
+        )
+      : [];
+
+    const related = uniqueProducts(
+      [...sameSubcategory, ...sameCategory],
+      4
+    );
+
+    // 2. Complete the look: complementary categories.
+    const completeLookCandidates = candidates.filter(
+      (product) => {
+        const categoryId =
+          product.categoryId?._id ||
+          product.categoryId;
+
+        return complementaryCategoryIds.some(
+          (id) => String(id) === String(categoryId)
+        );
+      }
+    );
+
+    const completeLook = uniqueProducts(
+      completeLookCandidates,
+      4
+    );
+
+    // 3. You may also like: similar fabric and price.
+    const recommendations = candidates
+      .filter((product) => {
+        const price = Number(
+          product.discountPrice > 0
+            ? product.discountPrice
+            : product.pricePerPiece ||
+              product.price ||
+              0
+        );
+
+        const fabric = String(
+          product.fabric || ''
+        ).trim().toLowerCase();
+
+        const similarPrice =
+          currentPrice > 0 &&
+          price >= currentPrice * 0.6 &&
+          price <= currentPrice * 1.4;
+
+        const similarFabric =
+          currentFabric &&
+          fabric &&
+          currentFabric === fabric;
+
+        return similarPrice || similarFabric;
+      })
+      .sort((a, b) => {
+        const getScore = (product) => {
+          const price = Number(
+            product.discountPrice > 0
+              ? product.discountPrice
+              : product.pricePerPiece ||
+                product.price ||
+                0
+          );
+
+          const fabric = String(
+            product.fabric || ''
+          ).trim().toLowerCase();
+
+          let score = 0;
+
+          if (
+            currentFabric &&
+            fabric === currentFabric
+          ) {
+            score += 2;
+          }
+
+          if (
+            currentPrice > 0 &&
+            price >= currentPrice * 0.8 &&
+            price <= currentPrice * 1.2
+          ) {
+            score += 1;
+          }
+
+          return score;
+        };
+
+        return getScore(b) - getScore(a);
+      });
+
+    const finalRecommendations = uniqueProducts(
+      recommendations,
+      4
+    );
+
+    return res.status(200).json({
+      success: true,
+      sections: {
+        related,
+        completeLook,
+        recommendations: finalRecommendations,
+      },
+    });
+  } catch (error) {
+    console.error('Related Products Error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to fetch related products.',
+    });
+  }
+};
