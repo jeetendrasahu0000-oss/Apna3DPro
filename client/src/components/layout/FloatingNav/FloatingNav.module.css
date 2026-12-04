@@ -1,14 +1,11 @@
 /*
-  Palette (same as the rest of the site)
+  Palette
   ink    #1d2521
   muted  #6b7570
   moss   #2f4a3c
   tint   #f4f6f5
   line   #dfe3e0
   sale   #a3382f
-
-  Sizes other pages rely on (--mobile-header-offset: 78px, --mobile-nav-offset: 100px):
-  mobile top bar = 10px + 44px, mobile bottom bar = 66px + 10px.
 */
 
 .nav {
@@ -123,25 +120,26 @@
 /* LOGO */
 
 .logo {
-  height: 58px;
-  padding: 0 25px;
+  height: 50px;
+  padding: 0 18px;
   text-decoration: none;
+  flex-shrink: 1;
 }
 
-.word {
-  font-family: 'Cinzel', serif;
-  font-size: 25px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  white-space: nowrap;
-  color: #1d2521;
+.logoImage {
+  display: block;
+  width: auto;
+  height: 46px;
+  max-width: 190px;
+  object-fit: contain;
 }
 
-/* ICONS (search, account, cart) */
+/* ICONS */
 
 .icons {
   gap: 10px;
   padding: 0 14px;
+  flex-shrink: 0;
 }
 
 .iconBtn {
@@ -159,6 +157,7 @@
   color: #1d2521;
   cursor: pointer;
   text-decoration: none;
+
   transition: color 0.2s ease, background 0.2s ease;
   -webkit-tap-highlight-color: transparent;
 }
@@ -184,6 +183,8 @@
   outline: 2px solid #2f4a3c;
   outline-offset: 2px;
 }
+
+/* BADGES */
 
 .badge,
 .bottomBadge {
@@ -236,6 +237,7 @@
   border: 1px solid #dfe3e0;
   border-radius: 999px;
   background: #fff;
+
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -249,12 +251,15 @@
   min-width: 0;
   height: 100%;
   padding: 0;
+
   border: 0;
   outline: none;
   background: transparent;
   color: #1d2521;
+
   font-family: inherit;
   font-size: 15px;
+
   -webkit-appearance: none;
   appearance: none;
 }
@@ -271,9 +276,11 @@
   display: grid;
   flex-shrink: 0;
   place-items: center;
+
   width: 38px;
   height: 38px;
   padding: 0;
+
   border: 0;
   border-radius: 50%;
   background: #2f4a3c;
@@ -285,6 +292,8 @@
   width: 18px;
   height: 18px;
 }
+
+/* SEARCH SUGGESTIONS */
 
 .suggest {
   margin-top: 14px;
@@ -316,7 +325,11 @@
   font-size: 13px;
   font-weight: 500;
   text-decoration: none;
-  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 @media (hover: hover) {
@@ -327,12 +340,14 @@
   }
 }
 
-/* BOTTOM NAV - HIDDEN ON DESKTOP */
+/* BOTTOM NAV - DESKTOP HIDDEN */
+
 .bottomNav {
   display: none;
 }
 
 /* TABLET */
+
 @media (max-width: 900px) {
   .nav {
     top: 14px;
@@ -346,10 +361,12 @@
 
   .logo {
     height: 48px;
+    padding: 0 12px;
   }
 
-  .word {
-    font-size: 20px;
+  .logoImage {
+    height: 38px;
+    max-width: 155px;
   }
 
   .icons {
@@ -364,11 +381,13 @@
 }
 
 /* MOBILE */
+
 @media (max-width: 600px) {
-  /* MOBILE: Hide top Account and Cart, keep Search */
-.icons > a {
-  display: none;
-}
+  /* Hide top Account and Cart, keep Search */
+  .icons > a {
+    display: none;
+  }
+
   .nav {
     top: max(10px, env(safe-area-inset-top));
     padding: 0 10px;
@@ -397,12 +416,12 @@
 
   .logo {
     height: 44px;
-    padding: 0 10px;
+    padding: 0 8px;
   }
 
-  .word {
-    font-size: clamp(11px, 3vw, 15px);
-    letter-spacing: 0.045em;
+  .logoImage {
+    height: 34px;
+    max-width: 125px;
   }
 
   .icons {
@@ -421,7 +440,7 @@
     right: -2px;
   }
 
-  /* search opens as a full-width bar under the top nav */
+  /* SEARCH PANEL */
   .searchPanel {
     top: calc(max(10px, env(safe-area-inset-top)) + 52px);
     right: 10px;
@@ -430,12 +449,11 @@
     padding: 10px;
   }
 
-  /* 16px stops iPhones from zooming in on the field */
   .searchForm input {
     font-size: 16px;
   }
 
-  /* BOTTOM NAV */
+  /* MOBILE BOTTOM NAV */
   .bottomNav {
     position: fixed;
     left: 12px;
@@ -462,7 +480,6 @@
 
     min-width: 0;
     flex: 1;
-
     height: 100%;
 
     display: flex;
@@ -471,7 +488,6 @@
     justify-content: center;
 
     gap: 3px;
-
     border-radius: 15px;
 
     color: rgba(255, 255, 255, 0.68);
@@ -484,6 +500,7 @@
     transition:
       color 0.2s ease,
       background 0.2s ease;
+
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -510,6 +527,7 @@
 }
 
 /* SMALL MOBILE */
+
 @media (max-width: 360px) {
   .nav {
     padding: 0 6px;
@@ -523,11 +541,12 @@
 
   .logo {
     height: 40px;
-    padding: 0 7px;
+    padding: 0 6px;
   }
 
-  .word {
-    font-size: 10px;
+  .logoImage {
+    height: 30px;
+    max-width: 110px;
   }
 
   .icons {
@@ -556,6 +575,8 @@
   }
 }
 
+/* REDUCED MOTION */
+
 @media (prefers-reduced-motion: reduce) {
   .bottomItem,
   .chev,
@@ -563,5 +584,53 @@
   .searchForm,
   .chips a {
     transition: none;
+  }
+}
+
+/* Navbar logo size and spacing adjustment */
+
+.logo {
+  padding-left: 26px;
+  padding-right: 26px;
+}
+
+.logoImage {
+  height: 38px;
+  max-width: 160px;
+}
+
+@media (max-width: 900px) {
+  .logo {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .logoImage {
+    height: 34px;
+    max-width: 140px;
+  }
+}
+
+@media (max-width: 600px) {
+  .logo {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .logoImage {
+    height: 29px;
+    max-width: 115px;
+  }
+}
+
+@media (max-width: 360px) {
+  .logo {
+    padding-left: 11px;
+    padding-right: 11px;
+  }
+
+  .logoImage {
+    height: 26px;
+    max-width: 105px;
   }
 }

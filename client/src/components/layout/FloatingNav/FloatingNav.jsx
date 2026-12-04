@@ -26,6 +26,7 @@ const Icon = ({ name }) => {
         <path d="M9 20v-7h6v7" />
       </>
     ),
+
     shop: (
       <>
         <rect x="3" y="3" width="7" height="7" rx="1" />
@@ -34,27 +35,32 @@ const Icon = ({ name }) => {
         <rect x="14" y="14" width="7" height="7" rx="1" />
       </>
     ),
+
     best: (
       <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
     ),
+
     cart: (
       <>
         <path d="M5.5 8h13l-.9 12h-11.2z" />
         <path d="M9 10V7a3 3 0 0 1 6 0v3" />
       </>
     ),
+
     user: (
       <>
         <circle cx="12" cy="8" r="4" />
         <path d="M4.5 20.5c.8-4 4-6 7.5-6s6.7 2 7.5 6" />
       </>
     ),
+
     search: (
       <>
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" />
       </>
     ),
+
     close: <path d="M6 6 18 18M18 6 6 18" />,
   };
 
@@ -75,10 +81,7 @@ export default function FloatingNav({ cartCount = 0 }) {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // ---------------------------------------------
   // AUTH
-  // ---------------------------------------------
-
   useEffect(() => {
     let mounted = true;
 
@@ -108,19 +111,13 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, []);
 
-  // ---------------------------------------------
-  // CLOSE MENUS WHEN THE PAGE CHANGES
-  // ---------------------------------------------
-
+  // CLOSE MENUS ON PAGE CHANGE
   useEffect(() => {
     setOpen(false);
     setSearchOpen(false);
   }, [location.pathname, location.search]);
 
-  // ---------------------------------------------
-  // SHOP MENU: close on outside tap / Escape
-  // ---------------------------------------------
-
+  // SHOP MENU OUTSIDE CLICK
   useEffect(() => {
     if (!open) return undefined;
 
@@ -145,10 +142,7 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, [open]);
 
-  // ---------------------------------------------
-  // SEARCH PANEL: focus, close on outside tap / Escape
-  // ---------------------------------------------
-
+  // SEARCH PANEL
   useEffect(() => {
     if (!searchOpen) return undefined;
 
@@ -183,8 +177,9 @@ export default function FloatingNav({ cartCount = 0 }) {
 
   const toggleSearch = () => {
     if (!searchOpen) {
-      // Start from the search the person already has on the Shop page
-      const current = new URLSearchParams(location.search).get('search') || '';
+      const current =
+        new URLSearchParams(location.search).get('search') || '';
+
       setQuery(current);
       setOpen(false);
     }
@@ -203,7 +198,10 @@ export default function FloatingNav({ cartCount = 0 }) {
     const term = query.trim();
 
     setSearchOpen(false);
-    navigate(term ? `/shop?search=${encodeURIComponent(term)}` : '/shop');
+
+    navigate(
+      term ? `/shop?search=${encodeURIComponent(term)}` : '/shop'
+    );
   };
 
   const accountPath = isLoggedIn ? '/account' : '/login';
@@ -280,14 +278,20 @@ export default function FloatingNav({ cartCount = 0 }) {
           )}
         </div>
 
+        {/* LOGO FROM PUBLIC FOLDER */}
         <Link
           to="/"
           className={`${styles.pill} ${styles.logo}`}
           aria-label="APNA MENS WEAR Home"
         >
-          <span className={styles.word}>APNA MENS WEAR</span>
+          <img
+            src="/logo.png"
+            alt="APNA MENS WEAR"
+            className={styles.logoImage}
+          />
         </Link>
 
+        {/* DESKTOP ICONS */}
         <div className={`${styles.pill} ${styles.icons}`}>
           <button
             type="button"
@@ -317,7 +321,9 @@ export default function FloatingNav({ cartCount = 0 }) {
           >
             <Icon name="cart" />
 
-            {cartCount > 0 && <span className={styles.badge}>{cartCount}</span>}
+            {cartCount > 0 && (
+              <span className={styles.badge}>{cartCount}</span>
+            )}
           </Link>
         </div>
       </header>
@@ -330,7 +336,11 @@ export default function FloatingNav({ cartCount = 0 }) {
           role="dialog"
           aria-label="Search products"
         >
-          <form className={styles.searchForm} role="search" onSubmit={submitSearch}>
+          <form
+            className={styles.searchForm}
+            role="search"
+            onSubmit={submitSearch}
+          >
             <input
               ref={searchInputRef}
               type="search"
@@ -403,10 +413,12 @@ export default function FloatingNav({ cartCount = 0 }) {
         >
           <span className={styles.bottomIconWrap}>
             <Icon name="cart" />
+
             {cartCount > 0 && (
               <span className={styles.bottomBadge}>{cartCount}</span>
             )}
           </span>
+
           <span>Cart</span>
         </NavLink>
 
