@@ -18,8 +18,7 @@ import styles from './Shop.module.css';
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest first' },
-  { value: 'price_asc', label: 'Price: Low to High' },
-  { value: 'price_desc', label: 'Price: High to Low' },
+
 ];
 
 const DEFAULT_SORT = 'newest';
