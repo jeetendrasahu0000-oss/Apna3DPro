@@ -1,10 +1,15 @@
 import { PLACEHOLDER_COLORS } from './color.js';
 
-const FIELD = { side: 'sideImage', front: 'image', back: 'backImage' };
+const FIELD = {
+  side: 'sideImage',
+  front: 'image',
+  back: 'backImage',
+};
 
-// Every product has a list of colours. (A product without `colors` is treated as one colour.)
+// Get product colours
 export function colorsOf(product) {
   if (product.colors?.length) return product.colors;
+
   return [
     {
       name: '',
@@ -16,41 +21,65 @@ export function colorsOf(product) {
   ];
 }
 
-// Colour name + the fill colour used by the grey placeholder silhouette
+// Get colour information
 export function getInfo(product, colorIndex = 0, index = 0) {
-  const c = colorsOf(product)[colorIndex] || colorsOf(product)[0];
+  const colours = colorsOf(product);
+  const colour = colours[colorIndex] || colours[0];
+
   return {
-    colorName: c.name || '',
-    hex: c.hex || null,
-    fill: c.hex || product.color || PLACEHOLDER_COLORS[index % PLACEHOLDER_COLORS.length],
+    colorName: colour.name || '',
+    hex: colour.hex || null,
+    fill:
+      colour.hex ||
+      product.color ||
+      PLACEHOLDER_COLORS[index % PLACEHOLDER_COLORS.length],
   };
 }
 
-// Ordered list of photos to try for (product, colour, view):
-//   1. the photo of that exact colour
-//   2. the FIRST colour's photo, automatically re-coloured to the chosen colour
-//      (so choosing a colour only changes the colour of the same cloth)
-//   3. other views as a last resort (side/back missing -> front photo)
+// Get images for the requested view
 export function getSources(product, colorIndex = 0, view = 'front') {
-  const cols = colorsOf(product);
-  const own = cols[colorIndex] || cols[0];
-  const base = cols[0];
-  const out = [];
-  const add = (c, field, tint, squeeze, fallback) => {
-    const url = c?.[field];
+  const colours = colorsOf(product);
+
+  const own = colours[colorIndex] || colours[0];
+  const base = colours[0];
+
+  const field = FIELD[view];
+
+  if (!field) return [];
+
+  const sources = [];
+
+  const add = (colour, tint = null) => {
+    const url = colour?.[field];
+
     if (!url) return;
-    const t = tint || null;
-    if (out.some((o) => o.url === url && o.tint === t && o.squeeze === Boolean(squeeze))) return;
-    out.push({ url, tint: t, squeeze: Boolean(squeeze), fallback: Boolean(fallback) });
+
+    const exists = sources.some(
+      (source) => source.url === url
+    );
+
+    if (exists) return;
+
+    sources.push({
+      url,
+      tint,
+      squeeze: false,
+      fallback: false,
+    });
   };
 
-  add(own, FIELD[view], null, false, false);
-  if (own !== base) add(base, FIELD[view], own.hex, false, false);
+  // 1. Selected colour's requested view
+  add(own);
 
-  if (view !== 'front') {
-    const squeeze = view === 'side';
-    add(own, 'image', null, squeeze, true);
-    if (own !== base) add(base, 'image', own.hex, squeeze, true);
+  // 2. First colour's same view, recoloured if needed
+  if (own !== base) {
+    add(base, own.hex || null);
   }
-  return out;
+
+  // IMPORTANT:
+  // Side image ke liye front image fallback nahi hogi.
+  // Front image ke liye side image fallback nahi hogi.
+  // Back image ke liye bhi sirf back image use hogi.
+
+  return sources;
 }
