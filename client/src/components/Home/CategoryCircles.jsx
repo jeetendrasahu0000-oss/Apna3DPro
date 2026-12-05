@@ -4,13 +4,16 @@ import { FiArrowUpRight } from 'react-icons/fi';
 
 import styles from './CategoryCircles.module.css';
 
-const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const API_URL = import.meta.env.VITE_API_URL.replace(/\/$/, '');
 
-const MAX_CATEGORIES = 5;
+const BATCH_SIZE = 5;
+const IMAGE_GAP_MS = 350;
 const AUTO_SLIDE_INTERVAL = 3500;
 const CLICK_THROTTLE = 650;
+const SWIPE_THRESHOLD = 45;
 
-// Network settings
+/* ---------- NETWORK SETTINGS ---------- */
+
 const getNetworkSettings = () => {
   const connection =
     navigator.connection ||
@@ -24,7 +27,6 @@ const getNetworkSettings = () => {
     return {
       imageDelay: 1000,
       autoSlide: 8000,
-      maxImages: 1,
     };
   }
 
@@ -32,18 +34,27 @@ const getNetworkSettings = () => {
     return {
       imageDelay: 600,
       autoSlide: 5500,
-      maxImages: 3,
     };
   }
 
   return {
     imageDelay: 300,
     autoSlide: AUTO_SLIDE_INTERVAL,
-    maxImages: 5,
   };
 };
 
-// SKELETON COMPONENT
+/* ---------- HELPERS ---------- */
+
+const getCategoryId = (category) =>
+  category._id || category.slug;
+
+const getCategoryImage = (category) =>
+  typeof category.image === 'string'
+    ? category.image
+    : category.image?.url || '';
+
+/* ---------- SKELETON ---------- */
+
 function CategorySkeleton() {
   return (
     <div className={styles.stage} aria-label="Loading categories">
@@ -68,23 +79,33 @@ function CategorySkeleton() {
   );
 }
 
+/* ---------- COMPONENT ---------- */
+
 export default function CategoryCircles() {
+  const [allCategories, setAllCategories] = useState([]);
   const [categories, setCategories] = useState([]);
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const [networkSettings, setNetworkSettings] = useState(
     getNetworkSettings
   );
 
   const [loadedImages, setLoadedImages] = useState({});
-  const [imageSources, setImageSources] = useState({});
+  const [failedImages, setFailedImages] = useState({});
 
   const lastClickRef = useRef(0);
+  const imageQueueRef = useRef([]);
+  const imageLoadingRef = useRef(false);
+  const imageTimerRef = useRef(null);
 
-  // --------------------------------
-  // NETWORK DETECTION
-  // --------------------------------
+  const touchStartRef = useRef(null);
+  const mountedRef = useRef(true);
+  const loadMoreRef = useRef(false);
+
+  /* ---------- NETWORK DETECTION ---------- */
 
   useEffect(() => {
     const connection =
@@ -105,9 +126,7 @@ export default function CategoryCircles() {
     };
   }, []);
 
-  // --------------------------------
-  // LOAD FIRST 5 CATEGORIES
-  // --------------------------------
+  /* ---------- FETCH CATEGORY LIST ---------- */
 
   useEffect(() => {
     const controller = new AbortController();
@@ -123,7 +142,9 @@ export default function CategoryCircles() {
         });
 
         if (!response.ok) {
-          throw new Error(`Category request failed: ${response.status}`);
+          throw new Error(
+            `Category request failed: ${response.status}`
+          );
         }
 
         const data = await response.json();
@@ -134,13 +155,18 @@ export default function CategoryCircles() {
             ? data.data
             : [];
 
-        const firstFive = list
-          .filter((item) => item.isActive !== false)
-          .slice(0, MAX_CATEGORIES);
+        const activeCategories = list.filter(
+          (item) => item.isActive !== false
+        );
 
-        if (!controller.signal.aborted) {
-          setCategories(firstFive);
-        }
+        if (controller.signal.aborted) return;
+
+        setAllCategories(activeCategories);
+
+        // First batch: only 5 categories.
+        const firstBatch = activeCategories.slice(0, BATCH_SIZE);
+
+        setCategories(firstBatch);
       } catch (error) {
         if (error.name !== 'AbortError') {
           console.error('Category loading error:', error);
@@ -157,50 +183,149 @@ export default function CategoryCircles() {
     return () => controller.abort();
   }, []);
 
-  // --------------------------------
-  // STAGGERED IMAGE LOADING
-  // --------------------------------
+  /* ---------- LOAD NEXT 5 CATEGORIES ---------- */
+
+  const loadMoreCategories = useCallback(() => {
+    if (loadMoreRef.current) return;
+
+    if (categories.length >= allCategories.length) {
+      return;
+    }
+
+    loadMoreRef.current = true;
+    setLoadingMore(true);
+
+    // Small delay prevents repeated rapid state updates.
+    window.setTimeout(() => {
+      if (!mountedRef.current) return;
+
+      setCategories((previous) => {
+        const nextBatch = allCategories.slice(
+          previous.length,
+          previous.length + BATCH_SIZE
+        );
+
+        return [...previous, ...nextBatch];
+      });
+
+      setLoadingMore(false);
+      loadMoreRef.current = false;
+    }, 250);
+  }, [allCategories, categories.length]);
+
+  /* ---------- AUTO LOAD NEAR END ---------- */
+
+  useEffect(() => {
+    if (!categories.length) return;
+
+    const nearEnd = activeIndex >= categories.length - 2;
+
+    if (
+      nearEnd &&
+      categories.length < allCategories.length
+    ) {
+      loadMoreCategories();
+    }
+  }, [
+    activeIndex,
+    categories.length,
+    allCategories.length,
+    loadMoreCategories,
+  ]);
+
+  /* ---------- SEQUENTIAL IMAGE LOADING ---------- */
 
   useEffect(() => {
     if (!categories.length) return undefined;
 
     let cancelled = false;
-    const timers = [];
 
-    setImageSources({});
-    setLoadedImages({});
+    const queue = categories
+      .filter((category) => {
+        const id = getCategoryId(category);
 
-    categories.forEach((category, index) => {
-      const image =
-        typeof category.image === 'string'
-          ? category.image
-          : category.image?.url || '';
+        return (
+          !loadedImages[id] &&
+          !failedImages[id] &&
+          !imageQueueRef.current.some((item) => item.id === id)
+        );
+      })
+      .map((category) => ({
+        id: getCategoryId(category),
+        url: getCategoryImage(category),
+      }));
 
-      if (!image) return;
+    imageQueueRef.current.push(...queue);
 
-      const delay = index * networkSettings.imageDelay;
+    const processNextImage = () => {
+      if (cancelled || imageLoadingRef.current) return;
 
-      const timer = window.setTimeout(() => {
-        if (!cancelled) {
-          setImageSources((previous) => ({
+      const next = imageQueueRef.current.shift();
+
+      if (!next) return;
+
+      const { id, url } = next;
+
+      if (!url) {
+        setFailedImages((previous) => ({
+          ...previous,
+          [id]: true,
+        }));
+
+        imageTimerRef.current = window.setTimeout(
+          processNextImage,
+          networkSettings.imageDelay
+        );
+
+        return;
+      }
+
+      imageLoadingRef.current = true;
+
+      const image = new Image();
+      image.decoding = 'async';
+
+      const finish = (success) => {
+        if (cancelled || !mountedRef.current) return;
+
+        imageLoadingRef.current = false;
+
+        if (success) {
+          setLoadedImages((previous) => ({
             ...previous,
-            [category._id || category.slug]: image,
+            [id]: true,
+          }));
+        } else {
+          setFailedImages((previous) => ({
+            ...previous,
+            [id]: true,
           }));
         }
-      }, delay);
 
-      timers.push(timer);
-    });
+        imageTimerRef.current = window.setTimeout(
+          processNextImage,
+          networkSettings.imageDelay
+        );
+      };
+
+      image.onload = () => finish(true);
+      image.onerror = () => finish(false);
+      image.src = url;
+    };
+
+    processNextImage();
 
     return () => {
       cancelled = true;
-      timers.forEach(window.clearTimeout);
     };
-  }, [categories, networkSettings.imageDelay]);
+  }, [
+    categories,
+    networkSettings.imageDelay,
+    loadedImages,
+    failedImages,
+  ]);
 
-  // --------------------------------
-  // THROTTLED NAVIGATION
-  // --------------------------------
+  /* ---------- NAVIGATION THROTTLE ---------- */
 
   const changeCategory = useCallback(
     (nextIndex) => {
@@ -212,30 +337,86 @@ export default function CategoryCircles() {
 
       lastClickRef.current = now;
 
+      if (nextIndex < 0) {
+        setActiveIndex(0);
+        return;
+      }
+
+      if (nextIndex >= categories.length) {
+        if (categories.length < allCategories.length) {
+          loadMoreCategories();
+        }
+
+        return;
+      }
+
       setActiveIndex(nextIndex);
     },
-    []
+    [
+      categories.length,
+      allCategories.length,
+      loadMoreCategories,
+    ]
   );
 
-  // --------------------------------
-  // AUTO SLIDE
-  // --------------------------------
+  /* ---------- SWIPE SUPPORT ---------- */
+
+  const handleTouchStart = (event) => {
+    touchStartRef.current = event.touches[0].clientX;
+  };
+
+  const handleTouchEnd = (event) => {
+    if (touchStartRef.current === null) return;
+
+    const endX = event.changedTouches[0].clientX;
+    const difference = touchStartRef.current - endX;
+
+    touchStartRef.current = null;
+
+    if (Math.abs(difference) < SWIPE_THRESHOLD) return;
+
+    if (difference > 0) {
+      changeCategory(activeIndex + 1);
+    } else {
+      changeCategory(activeIndex - 1);
+    }
+  };
+
+  /* ---------- AUTO SLIDE ---------- */
 
   useEffect(() => {
     if (categories.length <= 1) return undefined;
 
     const timer = window.setInterval(() => {
-      setActiveIndex((previous) => (
-        previous + 1
-      ) % categories.length);
+      setActiveIndex((previous) => {
+        const next = previous + 1;
+
+        if (
+          next >= categories.length &&
+          categories.length < allCategories.length
+        ) {
+          return previous;
+        }
+
+        if (
+          next >= categories.length &&
+          categories.length === allCategories.length
+        ) {
+          return 0;
+        }
+
+        return next;
+      });
     }, networkSettings.autoSlide);
 
     return () => window.clearInterval(timer);
-  }, [categories.length, networkSettings.autoSlide]);
+  }, [
+    categories.length,
+    allCategories.length,
+    networkSettings.autoSlide,
+  ]);
 
-  // --------------------------------
-  // VISIBLE CATEGORIES
-  // --------------------------------
+  /* ---------- VISIBLE CATEGORIES ---------- */
 
   const getVisibleCategories = () => {
     if (!categories.length) return [];
@@ -261,24 +442,30 @@ export default function CategoryCircles() {
     return visible;
   };
 
-  // --------------------------------
-  // EMPTY STATE
-  // --------------------------------
+  /* ---------- CLEANUP ---------- */
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    return () => {
+      mountedRef.current = false;
+
+      window.clearTimeout(imageTimerRef.current);
+      imageQueueRef.current = [];
+    };
+  }, []);
+
+  /* ---------- EMPTY STATE ---------- */
 
   if (!loading && categories.length === 0) {
     return null;
   }
 
-  // --------------------------------
-  // RENDER
-  // --------------------------------
+  /* ---------- RENDER ---------- */
 
   return (
     <section className={styles.section}>
       <div className={styles.container}>
-
-        {/* HEADING */}
-
         <div className={styles.heading}>
           <div>
             <span className={styles.eyebrow}>
@@ -296,20 +483,22 @@ export default function CategoryCircles() {
           </Link>
         </div>
 
-        {/* CAROUSEL */}
-
         <div className={styles.carousel}>
           {loading ? (
             <CategorySkeleton />
           ) : (
-            <div className={styles.stage}>
+            <div
+              className={styles.stage}
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+            >
               {getVisibleCategories().map(
                 ({ category, offset }) => {
-                  const id = category._id || category.slug;
-                  const image = imageSources[id];
+                  const id = getCategoryId(category);
 
                   const isCenter = offset === 0;
                   const imageLoaded = Boolean(loadedImages[id]);
+                  const imageFailed = Boolean(failedImages[id]);
 
                   return (
                     <div
@@ -333,49 +522,31 @@ export default function CategoryCircles() {
                         <div className={styles.imageStage}>
                           <div className={styles.imageGlow} />
 
-                          {/* IMAGE SKELETON */}
-
                           {!imageLoaded && (
                             <div className={styles.imageSkeleton} />
                           )}
 
-                          {image ? (
+                          {imageLoaded ? (
                             <img
-                              src={image}
+                              src={getCategoryImage(category)}
                               alt={category.name}
-                              className={`${styles.categoryImage} ${
-                                imageLoaded ? styles.imageVisible : ''
-                              }`}
-                              loading={isCenter ? 'eager' : 'lazy'}
-                              fetchPriority={isCenter ? 'high' : 'low'}
+                              className={`${styles.categoryImage} ${styles.imageVisible}`}
+                              loading="eager"
                               decoding="async"
                               draggable="false"
-                              onLoad={() => {
-                                setLoadedImages((previous) => ({
-                                  ...previous,
-                                  [id]: true,
-                                }));
-                              }}
-                              onError={() => {
-                                setLoadedImages((previous) => ({
-                                  ...previous,
-                                  [id]: false,
-                                }));
-                              }}
                             />
-                          ) : (
-                            !imageLoaded && (
-                              <div className={styles.placeholder}>
-                                {category.name?.charAt(0) || 'A'}
-                              </div>
-                            )
-                          )}
+                          ) : imageFailed ? (
+                            <div className={styles.placeholder}>
+                              {category.name?.charAt(0) || 'A'}
+                            </div>
+                          ) : null}
                         </div>
 
                         <div
-                          className={`${styles.categoryInfo} ${
-                            isCenter ? styles.activeInfo : ''
-                          }`}
+                          className={`
+                            ${styles.categoryInfo}
+                            ${isCenter ? styles.activeInfo : ''}
+                          `}
                         >
                           <h3>{category.name}</h3>
 
@@ -392,27 +563,34 @@ export default function CategoryCircles() {
           )}
         </div>
 
-        {/* INDICATORS */}
-
         {!loading && categories.length > 1 && (
           <div className={styles.indicators}>
             {categories.map((category, index) => (
               <button
-                key={category._id || category.slug}
+                key={getCategoryId(category)}
                 type="button"
                 aria-label={`Show ${category.name}`}
                 aria-current={
                   index === activeIndex ? 'true' : undefined
                 }
-                className={`${styles.indicator} ${
-                  index === activeIndex
-                    ? styles.activeIndicator
-                    : ''
-                }`}
+                className={`
+                  ${styles.indicator}
+                  ${
+                    index === activeIndex
+                      ? styles.activeIndicator
+                      : ''
+                  }
+                `}
                 onClick={() => changeCategory(index)}
               />
             ))}
           </div>
+        )}
+
+        {loadingMore && (
+          <span className={styles.loading} aria-live="polite">
+            Loading more categories...
+          </span>
         )}
       </div>
     </section>
