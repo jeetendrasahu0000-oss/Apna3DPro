@@ -634,3 +634,53 @@
     max-width: 105px;
   }
 }
+@media (max-width: 600px) {
+  /* Hide top Account and Cart, but keep Wishlist and Search */
+  .icons > a:not([href="/wishlist"]) {
+    display: none;
+  }
+}
+
+/* WISHLIST + CART BADGES */
+
+.icons .iconBtn {
+  flex-shrink: 0;
+}
+
+.badge,
+.bottomBadge {
+  z-index: 2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Heart icon hover */
+
+@media (hover: hover) {
+  .iconBtn:hover svg {
+    color: #2f4a3c;
+  }
+}
+
+/* Mobile wishlist and cart icon positioning */
+
+.bottomIconWrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.bottomBadge {
+  top: -6px;
+  right: -9px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #a3382f;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}

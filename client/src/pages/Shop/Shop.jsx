@@ -13,6 +13,7 @@ import {
 import { api } from '../../api/client.js';
 import { CATEGORIES } from '../../data/categories.js';
 import SEO from '../../components/SEO/SEO.jsx';
+import ProductCardActions from '../../components/ProductCardActions/ProductCardActions.jsx';
 
 import styles from './Shop.module.css';
 
@@ -77,7 +78,8 @@ function getProductImage(product) {
   const images = Array.isArray(product.images)
     ? [...product.images].sort(
         (a, b) =>
-          Number(b.isPrimary) - Number(a.isPrimary) ||
+          Number(Boolean(b.isPrimary)) -
+            Number(Boolean(a.isPrimary)) ||
           Number(a.sortOrder || 0) - Number(b.sortOrder || 0)
       )
     : [];
@@ -99,16 +101,28 @@ function getProductImage(product) {
   );
 }
 
+function getCategoryLabel(product) {
+  const category =
+    product.category?.name ||
+    product.category?.label ||
+    product.category?.slug ||
+    product.category ||
+    product.type ||
+    '';
+
+  return String(category).replaceAll('-', ' ');
+}
+
 export default function Shop() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const urlCategory = searchParams.get('cat') || 'all';
   const urlSort = searchParams.get('sort');
 
-  // URL se active collection identify karo.
-  const collection = Object.keys(COLLECTIONS).find(
-    (key) => searchParams.get(key) === 'true'
-  ) || '';
+  const collection =
+    Object.keys(COLLECTIONS).find(
+      (key) => searchParams.get(key) === 'true'
+    ) || '';
 
   const collectionTitle = COLLECTIONS[collection] || '';
 
@@ -127,7 +141,6 @@ export default function Shop() {
   );
 
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
 
   const [loading, setLoading] = useState(true);
@@ -135,7 +148,6 @@ export default function Shop() {
   const [retry, setRetry] = useState(0);
   const [failedImages, setFailedImages] = useState({});
 
-  // Filter drawer
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftCategory, setDraftCategory] = useState(category);
   const [draftSort, setDraftSort] = useState(sort);
@@ -143,7 +155,7 @@ export default function Shop() {
   const filterButtonRef = useRef(null);
   const drawerCloseRef = useRef(null);
 
-  // URL -> state sync
+  // URL changes sync
   useEffect(() => {
     const nextCategory = VALID_CATEGORIES.includes(urlCategory)
       ? urlCategory
@@ -160,11 +172,13 @@ export default function Shop() {
     setPage(1);
   }, [urlCategory, urlSort, collection]);
 
-  // Load products
+  // Fetch products
   useEffect(() => {
     let ignore = false;
 
-    const timer = setTimeout(async () => {
+    const controller = new AbortController();
+
+    const timer = window.setTimeout(async () => {
       try {
         setLoading(true);
         setError('');
@@ -179,13 +193,15 @@ export default function Shop() {
           params.set('category', category);
         }
 
-        // Collection filter
         if (collection) {
           params.set(collection, 'true');
         }
 
         const data = await api(
-          `/products?${params.toString()}`
+          `/products?${params.toString()}`,
+          {
+            signal: controller.signal,
+          }
         );
 
         if (ignore) return;
@@ -197,22 +213,18 @@ export default function Shop() {
             : [];
 
         setProducts(productList);
-        setTotal(Number(data.total || 0));
+
         setTotalPages(
           Math.max(1, Number(data.pages || 1))
         );
 
         setFailedImages({});
       } catch (err) {
-        if (!ignore) {
-          setError(
-            err.message || 'Unable to load products.'
-          );
+        if (ignore || err.name === 'AbortError') return;
 
-          setProducts([]);
-          setTotal(0);
-          setTotalPages(1);
-        }
+        setError(err.message || 'Unable to load products.');
+        setProducts([]);
+        setTotalPages(1);
       } finally {
         if (!ignore) {
           setLoading(false);
@@ -222,11 +234,12 @@ export default function Shop() {
 
     return () => {
       ignore = true;
-      clearTimeout(timer);
+      controller.abort();
+      window.clearTimeout(timer);
     };
   }, [category, sort, page, retry, collection]);
 
-  // Drawer: lock scroll + Escape to close
+  // Filter drawer
   useEffect(() => {
     if (!filterOpen) return undefined;
 
@@ -236,21 +249,17 @@ export default function Shop() {
 
     const onKeyDown = (event) => {
       if (event.key === 'Escape') {
-        closeFilter();
+        setFilterOpen(false);
+        filterButtonRef.current?.focus();
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
-
     drawerCloseRef.current?.focus();
 
     return () => {
       document.body.style.overflow = previousOverflow;
-
-      window.removeEventListener(
-        'keydown',
-        onKeyDown
-      );
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, [filterOpen]);
 
@@ -265,7 +274,6 @@ export default function Shop() {
     filterButtonRef.current?.focus();
   }
 
-  // URL update while preserving active collection
   function updateUrl(nextCategory, nextSort) {
     setSearchParams((previous) => {
       const updated = new URLSearchParams(previous);
@@ -296,7 +304,6 @@ export default function Shop() {
     updateUrl(draftCategory, draftSort);
 
     setFilterOpen(false);
-
     filterButtonRef.current?.focus();
 
     window.scrollTo({
@@ -313,14 +320,12 @@ export default function Shop() {
   function clearCategory() {
     setCategory('all');
     setPage(1);
-
     updateUrl('all', sort);
   }
 
   function clearSort() {
     setSort(DEFAULT_SORT);
     setPage(1);
-
     updateUrl(category, DEFAULT_SORT);
   }
 
@@ -418,16 +423,10 @@ export default function Shop() {
 
       <main className={styles.page}>
         <div className={styles.container}>
-          {/* HEADER */}
           <header className={styles.header}>
-            <nav
-              className={styles.breadcrumb}
-              aria-label="Breadcrumb"
-            >
+            <nav className={styles.breadcrumb} aria-label="Breadcrumb">
               <Link to="/">Home</Link>
-
               <span aria-hidden="true">/</span>
-
               <span>Shop</span>
 
               {collectionTitle && (
@@ -457,7 +456,6 @@ export default function Shop() {
                 aria-expanded={filterOpen}
               >
                 <FiSliders aria-hidden="true" />
-
                 Filter
 
                 {activeCount > 0 && (
@@ -468,7 +466,6 @@ export default function Shop() {
               </button>
             </div>
 
-            {/* ACTIVE FILTER CHIPS */}
             {activeCount > 0 && (
               <div className={styles.activeChips}>
                 {hasCollectionFilter && (
@@ -476,7 +473,6 @@ export default function Shop() {
                     type="button"
                     className={styles.chip}
                     onClick={clearCollection}
-                    aria-label={`Remove ${collectionTitle} filter`}
                   >
                     {collectionTitle}
                     <FiX aria-hidden="true" />
@@ -488,7 +484,6 @@ export default function Shop() {
                     type="button"
                     className={styles.chip}
                     onClick={clearCategory}
-                    aria-label={`Remove filter ${activeCategory?.label}`}
                   >
                     {activeCategory?.label}
                     <FiX aria-hidden="true" />
@@ -500,7 +495,6 @@ export default function Shop() {
                     type="button"
                     className={styles.chip}
                     onClick={clearSort}
-                    aria-label={`Remove sort ${activeSort?.label}`}
                   >
                     {activeSort?.label}
                     <FiX aria-hidden="true" />
@@ -520,16 +514,9 @@ export default function Shop() {
             )}
           </header>
 
-          {/* CONTENT */}
-          <section
-            className={styles.shop}
-            aria-label="Products"
-          >
+          <section className={styles.shop} aria-label="Products">
             {loading ? (
-              <div
-                className={styles.grid}
-                aria-hidden="true"
-              >
+              <div className={styles.grid} aria-hidden="true">
                 {Array.from({ length: 8 }, (_, index) => (
                   <div
                     className={styles.skeletonCard}
@@ -542,12 +529,8 @@ export default function Shop() {
                 ))}
               </div>
             ) : error ? (
-              <div
-                className={styles.message}
-                role="alert"
-              >
+              <div className={styles.message} role="alert">
                 <h2>Something went wrong</h2>
-
                 <p>{error}</p>
 
                 <button
@@ -565,16 +548,10 @@ export default function Shop() {
                 />
 
                 <h2>No products found</h2>
-
-                <p>
-                  Try a different category or clear your filters.
-                </p>
+                <p>Try a different category or clear your filters.</p>
 
                 {activeCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={clearAll}
-                  >
+                  <button type="button" onClick={clearAll}>
                     Clear filters
                   </button>
                 )}
@@ -584,12 +561,10 @@ export default function Shop() {
                 <ul className={styles.grid}>
                   {products.map((product) => {
                     const image = getProductImage(product);
-
-                    const imageFailed =
-                      failedImages[product._id];
+                    const imageFailed = failedImages[product._id];
 
                     const title =
-                      product.name || product.title;
+                      product.name || product.title || 'Product';
 
                     const {
                       price,
@@ -598,71 +573,73 @@ export default function Shop() {
                       percentage,
                     } = getPrices(product);
 
-                    const categoryLabel = String(
-                      product.category || product.type || ''
-                    ).replaceAll('-', ' ');
+                    const categoryLabel = getCategoryLabel(product);
+
+                    const productPath =
+                      `/product/${product.slug || product._id}`;
 
                     return (
-                      <li key={product._id}>
-                        <Link
-                          to={`/product/${product.slug}`}
-                          className={styles.card}
-                        >
-                          <div className={styles.imageWrap}>
-                            {image && !imageFailed ? (
-                              <img
-                                src={image}
-                                alt={title}
-                                loading="lazy"
-                                onError={() =>
-                                  handleImageError(product._id)
-                                }
-                              />
-                            ) : (
-                              <div
-                                className={styles.imagePlaceholder}
-                              >
-                                Apna Mens Wear
-                              </div>
-                            )}
+                      <li key={product._id} className={styles.cardItem}>
+                        <article className={styles.card}>
+                          <Link
+                            to={productPath}
+                            className={styles.productImageLink}
+                            aria-label={`View ${title}`}
+                          >
+                            <div className={styles.imageWrap}>
+                              {image && !imageFailed ? (
+                                <img
+                                  src={image}
+                                  alt={title}
+                                  loading="lazy"
+                                  onError={() =>
+                                    handleImageError(product._id)
+                                  }
+                                />
+                              ) : (
+                                <div className={styles.imagePlaceholder}>
+                                  APNA MENS WEAR
+                                </div>
+                              )}
 
-                            {hasDiscount && (
-                              <span
-                                className={styles.discountBadge}
-                              >
-                                {percentage}% off
-                              </span>
-                            )}
-                          </div>
+                              {hasDiscount && (
+                                <span className={styles.discountBadge}>
+                                  {percentage}% off
+                                </span>
+                              )}
+                            </div>
+                          </Link>
 
                           <div className={styles.productInfo}>
                             {categoryLabel && (
-                              <span
-                                className={styles.productCategory}
-                              >
+                              <span className={styles.productCategory}>
                                 {categoryLabel}
                               </span>
                             )}
 
-                            <h2>{title}</h2>
+                            <Link
+                              to={productPath}
+                              className={styles.productTitleLink}
+                            >
+                              <h2>{title}</h2>
+                            </Link>
 
                             <div className={styles.priceRow}>
-                              <strong>
-                                {formatPrice(finalPrice)}
-                              </strong>
+                              <strong>{formatPrice(finalPrice)}</strong>
 
                               {hasDiscount && (
                                 <del>{formatPrice(price)}</del>
                               )}
                             </div>
                           </div>
-                        </Link>
+
+                          <ProductCardActions product={product} />
+                        </article>
                       </li>
                     );
                   })}
                 </ul>
 
-                {/* PAGINATION */}
                 {totalPages > 1 && (
                   <nav
                     className={styles.pagination}
@@ -697,12 +674,8 @@ export default function Shop() {
         </div>
       </main>
 
-      {/* FILTER DRAWER */}
       {filterOpen && (
-        <div
-          className={styles.overlay}
-          onClick={closeFilter}
-        >
+        <div className={styles.overlay} onClick={closeFilter}>
           <aside
             className={styles.drawer}
             role="dialog"
@@ -711,9 +684,7 @@ export default function Shop() {
             onClick={(event) => event.stopPropagation()}
           >
             <div className={styles.drawerHead}>
-              <h2 id="filter-title">
-                Filter &amp; Sort
-              </h2>
+              <h2 id="filter-title">Filter &amp; Sort</h2>
 
               <button
                 ref={drawerCloseRef}
@@ -745,9 +716,7 @@ export default function Shop() {
                         name="sort"
                         value={option.value}
                         checked={draftSort === option.value}
-                        onChange={() =>
-                          setDraftSort(option.value)
-                        }
+                        onChange={() => setDraftSort(option.value)}
                       />
 
                       <span>{option.label}</span>
@@ -764,35 +733,32 @@ export default function Shop() {
                 <legend>Category</legend>
 
                 <div className={styles.pills}>
-                  {[
-                    'all',
-                    ...CATEGORIES.map((item) => item.slug),
-                  ].map((slug) => {
-                    const label =
-                      slug === 'all'
-                        ? 'All'
-                        : CATEGORIES.find(
-                            (item) => item.slug === slug
-                          )?.label;
+                  {['all', ...CATEGORIES.map((item) => item.slug)].map(
+                    (slug) => {
+                      const label =
+                        slug === 'all'
+                          ? 'All'
+                          : CATEGORIES.find(
+                              (item) => item.slug === slug
+                            )?.label;
 
-                    return (
-                      <button
-                        key={slug}
-                        type="button"
-                        className={
-                          draftCategory === slug
-                            ? styles.pillOn
-                            : ''
-                        }
-                        aria-pressed={draftCategory === slug}
-                        onClick={() =>
-                          setDraftCategory(slug)
-                        }
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
+                      return (
+                        <button
+                          key={slug}
+                          type="button"
+                          className={
+                            draftCategory === slug
+                              ? styles.pillOn
+                              : ''
+                          }
+                          aria-pressed={draftCategory === slug}
+                          onClick={() => setDraftCategory(slug)}
+                        >
+                          {label}
+                        </button>
+                      );
+                    }
+                  )}
                 </div>
               </fieldset>
             </div>

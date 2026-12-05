@@ -5,6 +5,32 @@ import { api } from '../../../api/client';
 import styles from './FloatingNav.module.css';
 import { CATEGORIES } from '../../../data/categories.js';
 
+import {
+  getWishlistCount,
+  subscribeWishlist,
+} from '../../../utils/wishlist.js';
+
+const CART_KEY = 'apna-cart';
+
+const displayCount = (count) => {
+  const value = Math.max(0, Number(count) || 0);
+  return value > 99 ? '99+' : value;
+};
+
+function getCartCountFromStorage() {
+  try {
+    const cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+
+    if (!Array.isArray(cart)) return 0;
+
+    return cart.reduce((total, item) => {
+      return total + Math.max(0, Number(item.quantity) || 1);
+    }, 0);
+  } catch {
+    return 0;
+  }
+}
+
 const Icon = ({ name }) => {
   const common = {
     width: 21,
@@ -40,6 +66,10 @@ const Icon = ({ name }) => {
       <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
     ),
 
+    wishlist: (
+      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z" />
+    ),
+
     cart: (
       <>
         <path d="M5.5 8h13l-.9 12h-11.2z" />
@@ -73,6 +103,11 @@ export default function FloatingNav({ cartCount = 0 }) {
   const [query, setQuery] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
+  const [wishlistCount, setWishlistCount] = useState(0);
+  const [liveCartCount, setLiveCartCount] = useState(() =>
+    getCartCountFromStorage()
+  );
+
   const shopRef = useRef(null);
   const searchButtonRef = useRef(null);
   const searchPanelRef = useRef(null);
@@ -81,7 +116,10 @@ export default function FloatingNav({ cartCount = 0 }) {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // ---------------------------------------------
   // AUTH
+  // ---------------------------------------------
+
   useEffect(() => {
     let mounted = true;
 
@@ -111,13 +149,63 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, []);
 
-  // CLOSE MENUS ON PAGE CHANGE
+  // ---------------------------------------------
+  // WISHLIST COUNT
+  // ---------------------------------------------
+
+  useEffect(() => {
+    const updateWishlistCount = () => {
+      setWishlistCount(getWishlistCount());
+    };
+
+    updateWishlistCount();
+
+    const unsubscribe = subscribeWishlist(updateWishlistCount);
+
+    return unsubscribe;
+  }, []);
+
+  // ---------------------------------------------
+  // CART COUNT
+  // ---------------------------------------------
+
+  useEffect(() => {
+    const updateCartCount = () => {
+      setLiveCartCount(getCartCountFromStorage());
+    };
+
+    updateCartCount();
+
+    window.addEventListener('storage', updateCartCount);
+    window.addEventListener('cart-updated', updateCartCount);
+    window.addEventListener('cart-changed', updateCartCount);
+
+    return () => {
+      window.removeEventListener('storage', updateCartCount);
+      window.removeEventListener('cart-updated', updateCartCount);
+      window.removeEventListener('cart-changed', updateCartCount);
+    };
+  }, []);
+
+  // Parent prop aur localStorage count mein se latest non-zero value.
+  const finalCartCount = Math.max(
+    Number(cartCount) || 0,
+    liveCartCount
+  );
+
+  // ---------------------------------------------
+  // CLOSE MENUS WHEN PAGE CHANGES
+  // ---------------------------------------------
+
   useEffect(() => {
     setOpen(false);
     setSearchOpen(false);
   }, [location.pathname, location.search]);
 
+  // ---------------------------------------------
   // SHOP MENU OUTSIDE CLICK
+  // ---------------------------------------------
+
   useEffect(() => {
     if (!open) return undefined;
 
@@ -142,7 +230,10 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, [open]);
 
+  // ---------------------------------------------
   // SEARCH PANEL
+  // ---------------------------------------------
+
   useEffect(() => {
     if (!searchOpen) return undefined;
 
@@ -174,6 +265,10 @@ export default function FloatingNav({ cartCount = 0 }) {
       document.removeEventListener('keydown', onKey);
     };
   }, [searchOpen]);
+
+  // ---------------------------------------------
+  // SEARCH ACTIONS
+  // ---------------------------------------------
 
   const toggleSearch = () => {
     if (!searchOpen) {
@@ -209,7 +304,10 @@ export default function FloatingNav({ cartCount = 0 }) {
   return (
     <>
       {/* TOP NAVIGATION */}
+
       <header className={styles.nav}>
+        {/* SHOP MENU */}
+
         <div className={styles.shopWrap} ref={shopRef}>
           <button
             type="button"
@@ -263,24 +361,33 @@ export default function FloatingNav({ cartCount = 0 }) {
                   All collections
                 </Link>
               </li>
+
               <li>
-  <Link to="/shop?newArrival=true" onClick={() => setOpen(false)}>
-    New Arrivals
-  </Link>
-</li>
+                <Link
+                  to="/shop?newArrival=true"
+                  onClick={() => setOpen(false)}
+                >
+                  New Arrivals
+                </Link>
+              </li>
 
-<li>
-  <Link to="/shop?featured=true" onClick={() => setOpen(false)}>
-    Featured Products
-  </Link>
-</li>
+              <li>
+                <Link
+                  to="/shop?featured=true"
+                  onClick={() => setOpen(false)}
+                >
+                  Featured Products
+                </Link>
+              </li>
 
-<li>
-  <Link to="/shop?bestSeller=true" onClick={() => setOpen(false)}>
-    Best Sellers
-  </Link>
-</li>
-
+              <li>
+                <Link
+                  to="/shop?bestSeller=true"
+                  onClick={() => setOpen(false)}
+                >
+                  Best Sellers
+                </Link>
+              </li>
 
               {CATEGORIES.map((category) => (
                 <li key={category.slug}>
@@ -296,7 +403,8 @@ export default function FloatingNav({ cartCount = 0 }) {
           )}
         </div>
 
-        {/* LOGO FROM PUBLIC FOLDER */}
+        {/* LOGO */}
+
         <Link
           to="/"
           className={`${styles.pill} ${styles.logo}`}
@@ -310,7 +418,10 @@ export default function FloatingNav({ cartCount = 0 }) {
         </Link>
 
         {/* DESKTOP ICONS */}
+
         <div className={`${styles.pill} ${styles.icons}`}>
+          {/* SEARCH */}
+
           <button
             type="button"
             ref={searchButtonRef}
@@ -324,6 +435,24 @@ export default function FloatingNav({ cartCount = 0 }) {
             <Icon name={searchOpen ? 'close' : 'search'} />
           </button>
 
+          {/* WISHLIST */}
+
+          <Link
+            to="/wishlist"
+            className={styles.iconBtn}
+            aria-label={`Wishlist, ${wishlistCount} items`}
+          >
+            <Icon name="wishlist" />
+
+            {wishlistCount > 0 && (
+              <span className={styles.badge}>
+                {displayCount(wishlistCount)}
+              </span>
+            )}
+          </Link>
+
+          {/* ACCOUNT */}
+
           <Link
             to={accountPath}
             className={styles.iconBtn}
@@ -332,21 +461,26 @@ export default function FloatingNav({ cartCount = 0 }) {
             <Icon name="user" />
           </Link>
 
+          {/* CART */}
+
           <Link
             to="/cart"
             className={styles.iconBtn}
-            aria-label={`Cart, ${cartCount} items`}
+            aria-label={`Cart, ${finalCartCount} items`}
           >
             <Icon name="cart" />
 
-            {cartCount > 0 && (
-              <span className={styles.badge}>{cartCount}</span>
+            {finalCartCount > 0 && (
+              <span className={styles.badge}>
+                {displayCount(finalCartCount)}
+              </span>
             )}
           </Link>
         </div>
       </header>
 
       {/* SEARCH PANEL */}
+
       {searchOpen && (
         <div
           className={styles.searchPanel}
@@ -396,6 +530,7 @@ export default function FloatingNav({ cartCount = 0 }) {
       )}
 
       {/* MOBILE BOTTOM NAVIGATION */}
+
       <nav className={styles.bottomNav} aria-label="Mobile navigation">
         <NavLink
           to="/"
@@ -418,10 +553,28 @@ export default function FloatingNav({ cartCount = 0 }) {
           <span>Shop</span>
         </NavLink>
 
-        <NavLink to="/shop?bestSeller=true" className={styles.bottomItem}>
-          <Icon name="best" />
-          <span>Best</span>
+        {/* WISHLIST */}
+
+        <NavLink
+          to="/wishlist"
+          className={({ isActive }) =>
+            `${styles.bottomItem} ${isActive ? styles.bottomActive : ''}`
+          }
+        >
+          <span className={styles.bottomIconWrap}>
+            <Icon name="wishlist" />
+
+            {wishlistCount > 0 && (
+              <span className={styles.bottomBadge}>
+                {displayCount(wishlistCount)}
+              </span>
+            )}
+          </span>
+
+          <span>Wishlist</span>
         </NavLink>
+
+        {/* CART */}
 
         <NavLink
           to="/cart"
@@ -432,13 +585,17 @@ export default function FloatingNav({ cartCount = 0 }) {
           <span className={styles.bottomIconWrap}>
             <Icon name="cart" />
 
-            {cartCount > 0 && (
-              <span className={styles.bottomBadge}>{cartCount}</span>
+            {finalCartCount > 0 && (
+              <span className={styles.bottomBadge}>
+                {displayCount(finalCartCount)}
+              </span>
             )}
           </span>
 
           <span>Cart</span>
         </NavLink>
+
+        {/* ACCOUNT */}
 
         <NavLink
           to={accountPath}

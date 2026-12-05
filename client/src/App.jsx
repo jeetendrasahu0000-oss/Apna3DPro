@@ -37,6 +37,7 @@ import AdminCustomers from './pages/Admin/Customers/AdminCustomers.jsx';
 import AdminSettings from './pages/Admin/Settings/AdminSettings.jsx';
 
 import BannerManager from './pages/Admin/Banners/BannerManager.jsx';
+import Wishlist from './pages/Wishlist/Wishlist.jsx';
 
 // CUSTOMER AUTH
 function CustomerOnly({ children }) {
@@ -94,6 +95,7 @@ export default function App() {
               </CustomerOnly>
             }
           />
+          <Route path="/wishlist" element={<Wishlist/>} />
 
           <Route
             path="/login"

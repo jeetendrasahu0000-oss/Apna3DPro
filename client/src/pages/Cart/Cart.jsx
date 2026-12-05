@@ -13,12 +13,20 @@ import styles from './Cart.module.css';
 
 const CART_KEY = 'apna-cart';
 
-const UPPER_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 const BOTTOM_SIZES = ['28', '30', '32', '34', '36'];
 
-// =====================================
-// IMAGE URL
-// =====================================
+const ALL_SIZES = [
+  'S',
+  'M',
+  'L',
+  'XL',
+  'XXL',
+  '28',
+  '30',
+  '32',
+  '34',
+  '36',
+];
 
 function getImageUrl(image) {
   if (!image) return '';
@@ -40,34 +48,43 @@ function getImageUrl(image) {
   return '';
 }
 
-// =====================================
-// GET CART ITEM IMAGE
-// =====================================
-
 function getCartItemImage(item) {
   return (
     getImageUrl(item.image) ||
     getImageUrl(item.primaryImage) ||
-    getImageUrl(item.images?.find?.((image) => image.isPrimary)) ||
+    getImageUrl(item.images?.find?.((image) => image?.isPrimary)) ||
     getImageUrl(item.images?.[0]) ||
+    getImageUrl(item.colors?.[0]?.images?.front) ||
     ''
   );
 }
 
-// =====================================
-// SIZE TYPE
-// =====================================
+function getCategoryValue(item) {
+  const category =
+    item.category?.slug ||
+    item.category?.name ||
+    item.category ||
+    item.type ||
+    '';
+
+  return String(category).toLowerCase().replaceAll('_', '-');
+}
 
 function getProductSizeType(item) {
+  const category = getCategoryValue(item);
+
   if (
-    item.category === 'cord-set' ||
-    item.type === 'cord-set'
+    category.includes('cord-set') ||
+    category.includes('co-ord') ||
+    category.includes('coord')
   ) {
     return 'cord-set';
   }
 
   if (
-    ['lower-trackpants', 'shorts'].includes(item.category) ||
+    ['lower-trackpants', 'shorts', 'trousers', 'jeans'].some(
+      (value) => category.includes(value)
+    ) ||
     BOTTOM_SIZES.includes(String(item.size))
   ) {
     return 'bottom';
@@ -76,48 +93,61 @@ function getProductSizeType(item) {
   return 'upper';
 }
 
-// =====================================
-// SIZE BREAKUP
-// =====================================
-
 function getSizeBreakup(item) {
   return {
-    S: 0,
-    M: 0,
-    L: 0,
-    XL: 0,
-    XXL: 0,
-    28: 0,
-    30: 0,
-    32: 0,
-    34: 0,
-    36: 0,
+    ...Object.fromEntries(ALL_SIZES.map((size) => [size, 0])),
     ...(item.sizeBreakup || {}),
   };
 }
 
-// =====================================
-// CART COMPONENT
-// =====================================
+function getItemPrice(item) {
+  const regularPrice = Number(
+    item.pricePerPiece ?? item.price ?? 0
+  );
+
+  const discountedPrice = Number(item.discountPrice || 0);
+
+  if (
+    discountedPrice > 0 &&
+    regularPrice > 0 &&
+    discountedPrice < regularPrice
+  ) {
+    return discountedPrice;
+  }
+
+  return regularPrice;
+}
+
+function formatPrice(value) {
+  return `₹${Number(value || 0).toLocaleString('en-IN')}`;
+}
+
+function readCart() {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(CART_KEY) || '[]'
+    );
+
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+function dispatchCartEvents() {
+  window.dispatchEvent(new Event('cart-updated'));
+  window.dispatchEvent(new Event('cart-changed'));
+}
 
 export default function Cart() {
   const [items, setItems] = useState([]);
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem(CART_KEY) || '[]'
-      );
+    const savedItems = readCart();
 
-      setItems(Array.isArray(saved) ? saved : []);
-    } catch {
-      setItems([]);
-    }
+    setItems(savedItems);
+    dispatchCartEvents();
   }, []);
-
-  // =====================================
-  // SAVE CART
-  // =====================================
 
   function saveCart(updatedItems) {
     try {
@@ -127,30 +157,28 @@ export default function Cart() {
       );
 
       setItems(updatedItems);
-
-      window.dispatchEvent(
-        new Event('cart-updated')
-      );
+      dispatchCartEvents();
     } catch {
-      alert('Unable to update cart. Please try again.');
+      window.alert(
+        'Unable to update cart. Please try again.'
+      );
     }
   }
-
-  // =====================================
-  // UPDATE QUANTITY
-  // =====================================
 
   function updateQuantity(index, amount) {
     const updated = [...items];
     const item = updated[index];
+
+    if (!item) return;
 
     const minimum = Math.max(
       1,
       Number(item.moq || 1)
     );
 
-    const currentQuantity = Number(
-      item.quantity || minimum
+    const currentQuantity = Math.max(
+      minimum,
+      Number(item.quantity || minimum)
     );
 
     const nextQuantity = Math.max(
@@ -158,14 +186,17 @@ export default function Cart() {
       currentQuantity + amount
     );
 
-    const stock = Number(item.stock);
-
-    if (
+    const hasStockLimit =
       item.stock !== undefined &&
       item.stock !== null &&
-      nextQuantity > stock
-    ) {
-      alert(`Only ${item.stock} pieces are available.`);
+      item.stock !== '';
+
+    const stock = Number(item.stock);
+
+    if (hasStockLimit && nextQuantity > stock) {
+      window.alert(
+        `Only ${item.stock} pieces are available.`
+      );
       return;
     }
 
@@ -173,7 +204,7 @@ export default function Cart() {
     const size = String(item.size || '');
 
     if (!Object.hasOwn(sizeBreakup, size)) {
-      alert(
+      window.alert(
         'Invalid product size. Please remove and add the product again.'
       );
       return;
@@ -181,21 +212,16 @@ export default function Cart() {
 
     sizeBreakup[size] = nextQuantity;
 
-    const updatedItem = {
-      ...item,
-      quantity: nextQuantity,
-      sizeBreakup,
-    };
+    const sizeType = getProductSizeType(item);
 
-    // Cord Set: upper and bottom quantity update together
-    if (
-      item.category === 'cord-set' ||
-      item.type === 'cord-set'
-    ) {
+    if (sizeType === 'cord-set') {
       const pairSize = String(item.pairSize || '');
 
-      if (!pairSize || !Object.hasOwn(sizeBreakup, pairSize)) {
-        alert(
+      if (
+        !pairSize ||
+        !Object.hasOwn(sizeBreakup, pairSize)
+      ) {
+        window.alert(
           'Cord Set size information is incomplete. Please add it again.'
         );
         return;
@@ -204,73 +230,58 @@ export default function Cart() {
       sizeBreakup[pairSize] = nextQuantity;
     }
 
-    updated[index] = updatedItem;
+    updated[index] = {
+      ...item,
+      quantity: nextQuantity,
+      sizeBreakup,
+    };
 
     saveCart(updated);
   }
 
-  // =====================================
-  // REMOVE ITEM
-  // =====================================
-
   function removeItem(index) {
-    saveCart(
-      items.filter((_, i) => i !== index)
+    const updated = items.filter(
+      (_, itemIndex) => itemIndex !== index
     );
+
+    saveCart(updated);
   }
 
-  // =====================================
-  // CLEAR CART
-  // =====================================
-
   function clearCart() {
-    if (
-      window.confirm(
-        'Are you sure you want to clear your cart?'
-      )
-    ) {
+    const confirmed = window.confirm(
+      'Are you sure you want to clear your cart?'
+    );
+
+    if (confirmed) {
       saveCart([]);
     }
   }
-
-  // =====================================
-  // TOTAL ITEMS
-  // =====================================
 
   const totalItems = useMemo(
     () =>
       items.reduce(
         (total, item) =>
-          total + Number(item.quantity || 0),
+          total + Math.max(0, Number(item.quantity || 0)),
         0
       ),
     [items]
   );
-
-  // =====================================
-  // SUBTOTAL
-  // =====================================
 
   const subtotal = useMemo(
     () =>
       items.reduce(
         (total, item) =>
           total +
-          Number(item.price || 0) *
-            Number(item.quantity || 0),
+          getItemPrice(item) *
+            Math.max(0, Number(item.quantity || 0)),
         0
       ),
     [items]
   );
 
-  // =====================================
-  // UI
-  // =====================================
-
   return (
     <main className={styles.page}>
       <div className={styles.container}>
-
         <Link to="/shop" className={styles.backLink}>
           <ArrowLeft size={17} />
           Continue Shopping
@@ -308,9 +319,6 @@ export default function Cart() {
           </section>
         ) : (
           <div className={styles.layout}>
-
-            {/* CART ITEMS */}
-
             <section className={styles.itemsSection}>
               <div className={styles.itemsHeading}>
                 <h2>Cart Items</h2>
@@ -325,44 +333,43 @@ export default function Cart() {
 
               <div className={styles.itemsList}>
                 {items.map((item, index) => {
-                  const quantity = Number(
-                    item.quantity || 0
+                  const quantity = Math.max(
+                    0,
+                    Number(item.quantity || 0)
                   );
 
-                  const price = Number(
-                    item.price || 0
-                  );
+                  const price = getItemPrice(item);
 
                   const minimum = Math.max(
                     1,
                     Number(item.moq || 1)
                   );
 
-                  const stock = Number(item.stock);
-
                   const hasStockLimit =
                     item.stock !== undefined &&
-                    item.stock !== null;
+                    item.stock !== null &&
+                    item.stock !== '';
 
-                  const sizeType =
-                    getProductSizeType(item);
+                  const stock = Number(item.stock);
 
-                  const imageUrl =
-                    getCartItemImage(item);
+                  const sizeType = getProductSizeType(item);
+                  const imageUrl = getCartItemImage(item);
 
-                  const sizeBreakup =
-                    getSizeBreakup(item);
+                  const productPath =
+                    `/product/${item.slug || item.productId}`;
 
                   return (
                     <article
                       className={styles.item}
-                      key={`${item.productId}-${item.colorSlug || item.color}-${item.size}-${item.pairSize || ''}-${index}`}
+                      key={[
+                        item.productId || item._id || item.name,
+                        item.colorSlug || item.color || '',
+                        item.size || '',
+                        item.pairSize || '',
+                      ].join('-')}
                     >
-
-                      {/* PRODUCT IMAGE */}
-
                       <Link
-                        to={`/product/${item.slug || item.productId}`}
+                        to={productPath}
                         className={styles.itemImage}
                       >
                         {imageUrl ? (
@@ -375,21 +382,15 @@ export default function Cart() {
                             }}
                           />
                         ) : (
-                          <span>
-                            APNA MENS WEAR
-                          </span>
+                          <span>APNA MENS WEAR</span>
                         )}
                       </Link>
 
-                      {/* PRODUCT INFORMATION */}
-
                       <div className={styles.itemInfo}>
-                        <h3>{item.name}</h3>
+                        <h3>{item.name || item.title || 'Product'}</h3>
 
                         {item.color && (
-                          <p>
-                            Colour: {item.color}
-                          </p>
+                          <p>Colour: {item.color}</p>
                         )}
 
                         {sizeType === 'cord-set' ? (
@@ -399,16 +400,12 @@ export default function Cart() {
                             Bottom: {item.pairSize || 'Not selected'}
                           </p>
                         ) : (
-                          <p>
-                            Size: {item.size}
-                          </p>
+                          <p>Size: {item.size || 'Not selected'}</p>
                         )}
 
                         <strong>
-                          ₹{price.toLocaleString('en-IN')} / piece
+                          {formatPrice(price)} / piece
                         </strong>
-
-                        {/* QUANTITY */}
 
                         <div className={styles.itemActions}>
                           <div className={styles.quantity}>
@@ -440,15 +437,11 @@ export default function Cart() {
                             </button>
                           </div>
 
-                          {/* REMOVE */}
-
                           <button
                             type="button"
                             className={styles.removeButton}
-                            onClick={() =>
-                              removeItem(index)
-                            }
-                            aria-label={`Remove ${item.name}`}
+                            onClick={() => removeItem(index)}
+                            aria-label={`Remove ${item.name || 'product'}`}
                           >
                             <Trash2 size={15} />
                             Remove
@@ -462,19 +455,14 @@ export default function Cart() {
                         )}
                       </div>
 
-                      {/* ITEM TOTAL */}
-
                       <div className={styles.itemTotal}>
-                        ₹
-                        {(price * quantity).toLocaleString('en-IN')}
+                        {formatPrice(price * quantity)}
                       </div>
                     </article>
                   );
                 })}
               </div>
             </section>
-
-            {/* ORDER SUMMARY */}
 
             <aside className={styles.summary}>
               <h2>Order Summary</h2>
@@ -486,10 +474,7 @@ export default function Cart() {
 
               <div className={styles.summaryRow}>
                 <span>Subtotal</span>
-
-                <span>
-                  ₹{subtotal.toLocaleString('en-IN')}
-                </span>
+                <span>{formatPrice(subtotal)}</span>
               </div>
 
               <div className={styles.summaryRow}>
@@ -501,10 +486,7 @@ export default function Cart() {
 
               <div className={styles.grandTotal}>
                 <span>Total</span>
-
-                <strong>
-                  ₹{subtotal.toLocaleString('en-IN')}
-                </strong>
+                <strong>{formatPrice(subtotal)}</strong>
               </div>
 
               <Link
