@@ -12,7 +12,6 @@ import styles from './PromotionalBanners.module.css';
 const AUTO_SLIDE_MS = 5000;
 const SWIPE_DISTANCE = 40;
 const PAGE_SIZE = 1;
-const REQUEST_THROTTLE_MS = 700;
 
 const getNetworkSettings = () => {
   const connection =
@@ -38,7 +37,7 @@ const getNetworkSettings = () => {
   }
 
   return {
-    requestDelay: REQUEST_THROTTLE_MS,
+    requestDelay: 700,
     autoSlide: AUTO_SLIDE_MS,
   };
 };
@@ -55,7 +54,7 @@ export default function PromotionalBanners() {
   const pageRef = useRef(1);
   const hasMoreRef = useRef(true);
   const requestRef = useRef(false);
-  const mountedRef = useRef(true);
+  const mountedRef = useRef(false);
   const timerRef = useRef(null);
   const bannersRef = useRef([]);
 
@@ -65,12 +64,9 @@ export default function PromotionalBanners() {
     bannersRef.current = banners;
   }, [banners]);
 
-  // LOAD NEXT BANNER - ONE API REQUEST AT A TIME
+  // LOAD NEXT BANNER
   const loadNextBanner = useCallback(async () => {
-    if (
-      requestRef.current ||
-      !hasMoreRef.current
-    ) {
+    if (requestRef.current || !hasMoreRef.current) {
       return;
     }
 
@@ -96,25 +92,26 @@ export default function PromotionalBanners() {
         return;
       }
 
-      setBanners((previous) => {
-        const existingIds = new Set(
-          previous.map((banner) => banner._id)
-        );
+      const existingIds = new Set(
+        bannersRef.current.map((banner) => banner._id)
+      );
 
-        const uniqueBanners = newBanners.filter(
-          (banner) => !existingIds.has(banner._id)
-        );
+      const uniqueBanners = newBanners.filter(
+        (banner) => !existingIds.has(banner._id)
+      );
 
-        const updated = [...previous, ...uniqueBanners];
+      if (uniqueBanners.length > 0) {
+        const updatedBanners = [
+          ...bannersRef.current,
+          ...uniqueBanners,
+        ];
 
-        bannersRef.current = updated;
-
-        return updated;
-      });
+        bannersRef.current = updatedBanners;
+        setBanners(updatedBanners);
+      }
 
       pageRef.current += 1;
 
-      // Backend should return hasMore for reliable pagination.
       if (
         response?.hasMore === false ||
         newBanners.length < PAGE_SIZE
@@ -133,10 +130,9 @@ export default function PromotionalBanners() {
     }
   }, []);
 
-  // INITIAL BANNER
+  // INITIAL LOAD
   useEffect(() => {
     mountedRef.current = true;
-
     loadNextBanner();
 
     return () => {
@@ -148,15 +144,15 @@ export default function PromotionalBanners() {
     };
   }, [loadNextBanner]);
 
-  // PROGRESSIVELY LOAD NEXT BANNER
+  // PROGRESSIVE ONE-BY-ONE LOADING
   useEffect(() => {
-    if (!banners.length || !hasMoreRef.current) return;
-
-    const delay = networkSettings.current.requestDelay;
+    if (!banners.length || !hasMoreRef.current) {
+      return undefined;
+    }
 
     timerRef.current = window.setTimeout(() => {
       loadNextBanner();
-    }, delay);
+    }, networkSettings.current.requestDelay);
 
     return () => {
       if (timerRef.current) {
@@ -173,20 +169,18 @@ export default function PromotionalBanners() {
     setTextKey((key) => key + 1);
   };
 
-  // NEXT
+  // NEXT BANNER
   const goNext = () => {
     if (banners.length <= 1) return;
 
-    setActiveIndex((current) => {
-      const next = (current + 1) % banners.length;
-
-      return next;
-    });
+    setActiveIndex((current) => (
+      current + 1 >= banners.length ? 0 : current + 1
+    ));
 
     setTextKey((key) => key + 1);
   };
 
-  // PREVIOUS
+  // PREVIOUS BANNER
   const goPrevious = () => {
     if (banners.length <= 1) return;
 
@@ -199,18 +193,14 @@ export default function PromotionalBanners() {
 
   // AUTO SLIDE
   useEffect(() => {
-    if (banners.length <= 1 || paused) return undefined;
+    if (banners.length <= 1 || paused) {
+      return undefined;
+    }
 
     const timer = window.setInterval(() => {
-      setActiveIndex((current) => {
-        const next = current + 1;
-
-        if (next >= banners.length) {
-          return 0;
-        }
-
-        return next;
-      });
+      setActiveIndex((current) => (
+        current + 1 >= banners.length ? 0 : current + 1
+      ));
 
       setTextKey((key) => key + 1);
     }, networkSettings.current.autoSlide);
@@ -243,14 +233,16 @@ export default function PromotionalBanners() {
     setPaused(false);
   };
 
-  // LOADING / EMPTY
+  // INITIAL SKELETON
   if (loading && banners.length === 0) {
     return (
       <section className={styles.section}>
-        <div className={styles.skeleton}>
-          <div className={styles.skeletonImage} />
-          <div className={styles.skeletonLine} />
-          <div className={styles.skeletonButton} />
+        <div className={styles.container}>
+          <div className={styles.skeleton}>
+            <div className={styles.skeletonImage} />
+            <div className={styles.skeletonLine} />
+            <div className={styles.skeletonButton} />
+          </div>
         </div>
       </section>
     );
@@ -270,33 +262,15 @@ export default function PromotionalBanners() {
     >
       <div className={styles.container}>
 
+        {/* HEADER */}
         <div className={styles.sectionHeader}>
           <div>
             <h2>Offers &amp; highlights</h2>
             <p>Latest collections and special deals.</p>
           </div>
-
-          {banners.length > 1 && (
-            <div className={styles.controls}>
-              <button
-                type="button"
-                onClick={goPrevious}
-                aria-label="Previous banner"
-              >
-                <FiChevronLeft />
-              </button>
-
-              <button
-                type="button"
-                onClick={goNext}
-                aria-label="Next banner"
-              >
-                <FiChevronRight />
-              </button>
-            </div>
-          )}
         </div>
 
+        {/* SLIDER */}
         <div
           className={styles.slider}
           onMouseEnter={() => setPaused(true)}
@@ -305,7 +279,10 @@ export default function PromotionalBanners() {
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
         >
+
+          {/* IMAGE VIEWPORT */}
           <div className={styles.imageViewport}>
+
             <div
               className={styles.imageTrack}
               style={{
@@ -337,8 +314,30 @@ export default function PromotionalBanners() {
                 </div>
               ))}
             </div>
+
+            {/* LEFT AND RIGHT IMAGE ARROWS */}
+            {banners.length > 1 && (
+              <div className={styles.controls}>
+                <button
+                  type="button"
+                  onClick={goPrevious}
+                  aria-label="Previous banner"
+                >
+                  <FiChevronLeft aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={goNext}
+                  aria-label="Next banner"
+                >
+                  <FiChevronRight aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
 
+          {/* TITLE AND BUTTON */}
           <div className={styles.content} key={textKey}>
             <h3>{activeBanner.title}</h3>
 
@@ -348,12 +347,17 @@ export default function PromotionalBanners() {
                 className={styles.cta}
               >
                 {activeBanner.buttonText}
-                <FiArrowUpRight className={styles.ctaIcon} />
+
+                <FiArrowUpRight
+                  aria-hidden="true"
+                  className={styles.ctaIcon}
+                />
               </Link>
             )}
           </div>
         </div>
 
+        {/* DOTS */}
         {banners.length > 1 && (
           <div className={styles.dots}>
             {banners.map((banner, index) => (
@@ -378,6 +382,7 @@ export default function PromotionalBanners() {
             Loading next banner...
           </div>
         )}
+
       </div>
     </section>
   );
