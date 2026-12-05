@@ -1,44 +1,152 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiArrowUpRight } from 'react-icons/fi';
 
 import styles from './CategoryCircles.module.css';
 
-const API_URL = import.meta.env.VITE_API_URL.replace(/\/$/, '');
-const AUTO_SLIDE_INTERVAL = 3000;
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+const MAX_CATEGORIES = 5;
+const AUTO_SLIDE_INTERVAL = 3500;
+const CLICK_THROTTLE = 650;
+
+// Network settings
+const getNetworkSettings = () => {
+  const connection =
+    navigator.connection ||
+    navigator.mozConnection ||
+    navigator.webkitConnection;
+
+  const type = connection?.effectiveType || '4g';
+  const saveData = Boolean(connection?.saveData);
+
+  if (saveData || type === 'slow-2g' || type === '2g') {
+    return {
+      imageDelay: 1000,
+      autoSlide: 8000,
+      maxImages: 1,
+    };
+  }
+
+  if (type === '3g') {
+    return {
+      imageDelay: 600,
+      autoSlide: 5500,
+      maxImages: 3,
+    };
+  }
+
+  return {
+    imageDelay: 300,
+    autoSlide: AUTO_SLIDE_INTERVAL,
+    maxImages: 5,
+  };
+};
+
+// SKELETON COMPONENT
+function CategorySkeleton() {
+  return (
+    <div className={styles.stage} aria-label="Loading categories">
+      {[0, 1, 2, 3, 4].map((item) => {
+        const offset = item - 2;
+
+        return (
+          <div
+            key={item}
+            className={`${styles.card} ${styles.skeletonCard}`}
+            style={{
+              '--offset': offset,
+              '--depth': Math.abs(offset),
+            }}
+          >
+            <div className={styles.skeletonImage} />
+            <div className={styles.skeletonTitle} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function CategoryCircles() {
   const [categories, setCategories] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [loading, setLoading] = useState(true);
 
+  const [networkSettings, setNetworkSettings] = useState(
+    getNetworkSettings
+  );
+
+  const [loadedImages, setLoadedImages] = useState({});
+  const [imageSources, setImageSources] = useState({});
+
+  const lastClickRef = useRef(0);
+
   // --------------------------------
-  // LOAD CATEGORIES
+  // NETWORK DETECTION
   // --------------------------------
 
   useEffect(() => {
-    let active = true;
+    const connection =
+      navigator.connection ||
+      navigator.mozConnection ||
+      navigator.webkitConnection;
+
+    if (!connection) return undefined;
+
+    const updateNetwork = () => {
+      setNetworkSettings(getNetworkSettings());
+    };
+
+    connection.addEventListener('change', updateNetwork);
+
+    return () => {
+      connection.removeEventListener('change', updateNetwork);
+    };
+  }, []);
+
+  // --------------------------------
+  // LOAD FIRST 5 CATEGORIES
+  // --------------------------------
+
+  useEffect(() => {
+    const controller = new AbortController();
 
     const fetchCategories = async () => {
       try {
-        const response = await fetch(`${API_URL}/categories`);
+        const response = await fetch(`${API_URL}/categories`, {
+          method: 'GET',
+          signal: controller.signal,
+          headers: {
+            Accept: 'application/json',
+          },
+        });
 
         if (!response.ok) {
-          throw new Error('Unable to load categories.');
+          throw new Error(`Category request failed: ${response.status}`);
         }
 
         const data = await response.json();
-        const list = data.categories || data.data || [];
 
-        if (active) {
-          setCategories(
-            list.filter((item) => item.isActive !== false)
-          );
+        const list = Array.isArray(data.categories)
+          ? data.categories
+          : Array.isArray(data.data)
+            ? data.data
+            : [];
+
+        const firstFive = list
+          .filter((item) => item.isActive !== false)
+          .slice(0, MAX_CATEGORIES);
+
+        if (!controller.signal.aborted) {
+          setCategories(firstFive);
         }
       } catch (error) {
-        console.error('Category loading error:', error);
+        if (error.name !== 'AbortError') {
+          console.error('Category loading error:', error);
+        }
       } finally {
-        if (active) {
+        if (!controller.signal.aborted) {
           setLoading(false);
         }
       }
@@ -46,33 +154,84 @@ export default function CategoryCircles() {
 
     fetchCategories();
 
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, []);
+
+  // --------------------------------
+  // STAGGERED IMAGE LOADING
+  // --------------------------------
+
+  useEffect(() => {
+    if (!categories.length) return undefined;
+
+    let cancelled = false;
+    const timers = [];
+
+    setImageSources({});
+    setLoadedImages({});
+
+    categories.forEach((category, index) => {
+      const image =
+        typeof category.image === 'string'
+          ? category.image
+          : category.image?.url || '';
+
+      if (!image) return;
+
+      const delay = index * networkSettings.imageDelay;
+
+      const timer = window.setTimeout(() => {
+        if (!cancelled) {
+          setImageSources((previous) => ({
+            ...previous,
+            [category._id || category.slug]: image,
+          }));
+        }
+      }, delay);
+
+      timers.push(timer);
+    });
+
+    return () => {
+      cancelled = true;
+      timers.forEach(window.clearTimeout);
+    };
+  }, [categories, networkSettings.imageDelay]);
+
+  // --------------------------------
+  // THROTTLED NAVIGATION
+  // --------------------------------
+
+  const changeCategory = useCallback(
+    (nextIndex) => {
+      const now = Date.now();
+
+      if (now - lastClickRef.current < CLICK_THROTTLE) {
+        return;
+      }
+
+      lastClickRef.current = now;
+
+      setActiveIndex(nextIndex);
+    },
+    []
+  );
 
   // --------------------------------
   // AUTO SLIDE
   // --------------------------------
 
-  const nextCategory = useCallback(() => {
-    setActiveIndex((previous) =>
-      categories.length > 0
-        ? (previous + 1) % categories.length
-        : 0
-    );
-  }, [categories.length]);
-
   useEffect(() => {
-    if (categories.length <= 1) return;
+    if (categories.length <= 1) return undefined;
 
-    const timer = window.setInterval(
-      nextCategory,
-      AUTO_SLIDE_INTERVAL
-    );
+    const timer = window.setInterval(() => {
+      setActiveIndex((previous) => (
+        previous + 1
+      ) % categories.length);
+    }, networkSettings.autoSlide);
 
     return () => window.clearInterval(timer);
-  }, [nextCategory, categories.length]);
+  }, [categories.length, networkSettings.autoSlide]);
 
   // --------------------------------
   // VISIBLE CATEGORIES
@@ -81,12 +240,12 @@ export default function CategoryCircles() {
   const getVisibleCategories = () => {
     if (!categories.length) return [];
 
-    const visible = [];
-
     const range = Math.min(
       2,
       Math.floor((categories.length - 1) / 2)
     );
+
+    const visible = [];
 
     for (let offset = -range; offset <= range; offset++) {
       const index =
@@ -102,9 +261,17 @@ export default function CategoryCircles() {
     return visible;
   };
 
+  // --------------------------------
+  // EMPTY STATE
+  // --------------------------------
+
   if (!loading && categories.length === 0) {
     return null;
   }
+
+  // --------------------------------
+  // RENDER
+  // --------------------------------
 
   return (
     <section className={styles.section}>
@@ -133,23 +300,20 @@ export default function CategoryCircles() {
 
         <div className={styles.carousel}>
           {loading ? (
-            <div className={styles.loading}>
-              Loading collections...
-            </div>
+            <CategorySkeleton />
           ) : (
             <div className={styles.stage}>
               {getVisibleCategories().map(
                 ({ category, offset }) => {
-                  const image =
-                    typeof category.image === 'string'
-                      ? category.image
-                      : category.image?.url || '';
+                  const id = category._id || category.slug;
+                  const image = imageSources[id];
 
                   const isCenter = offset === 0;
+                  const imageLoaded = Boolean(loadedImages[id]);
 
                   return (
                     <div
-                      key={category._id || category.slug}
+                      key={id}
                       className={`
                         ${styles.card}
                         ${isCenter ? styles.activeCard : ''}
@@ -162,27 +326,49 @@ export default function CategoryCircles() {
                       }}
                     >
                       <Link
-                        to={`/shop?cat=${encodeURIComponent(
-                          category.slug
-                        )}`}
+                        to={`/shop?cat=${encodeURIComponent(category.slug)}`}
                         className={styles.cardLink}
                         tabIndex={isCenter ? 0 : -1}
                       >
                         <div className={styles.imageStage}>
                           <div className={styles.imageGlow} />
 
+                          {/* IMAGE SKELETON */}
+
+                          {!imageLoaded && (
+                            <div className={styles.imageSkeleton} />
+                          )}
+
                           {image ? (
                             <img
                               src={image}
                               alt={category.name}
-                              className={styles.categoryImage}
-                              loading="lazy"
+                              className={`${styles.categoryImage} ${
+                                imageLoaded ? styles.imageVisible : ''
+                              }`}
+                              loading={isCenter ? 'eager' : 'lazy'}
+                              fetchPriority={isCenter ? 'high' : 'low'}
+                              decoding="async"
                               draggable="false"
+                              onLoad={() => {
+                                setLoadedImages((previous) => ({
+                                  ...previous,
+                                  [id]: true,
+                                }));
+                              }}
+                              onError={() => {
+                                setLoadedImages((previous) => ({
+                                  ...previous,
+                                  [id]: false,
+                                }));
+                              }}
                             />
                           ) : (
-                            <div className={styles.placeholder}>
-                              {category.name?.charAt(0) || 'A'}
-                            </div>
+                            !imageLoaded && (
+                              <div className={styles.placeholder}>
+                                {category.name?.charAt(0) || 'A'}
+                              </div>
+                            )
                           )}
                         </div>
 
@@ -223,7 +409,7 @@ export default function CategoryCircles() {
                     ? styles.activeIndicator
                     : ''
                 }`}
-                onClick={() => setActiveIndex(index)}
+                onClick={() => changeCategory(index)}
               />
             ))}
           </div>

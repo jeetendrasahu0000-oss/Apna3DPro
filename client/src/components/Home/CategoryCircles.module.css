@@ -16,9 +16,7 @@
   margin: 0 auto;
 }
 
-/* =========================================
-   HEADING
-========================================= */
+/* HEADING */
 
 .heading {
   display: flex;
@@ -72,9 +70,7 @@
   gap: 12px;
 }
 
-/* =========================================
-   CAROUSEL
-========================================= */
+/* CAROUSEL */
 
 .carousel {
   position: relative;
@@ -86,18 +82,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-
   width: 100%;
   height: 390px;
-
   perspective: 1200px;
   transform-style: preserve-3d;
   overflow: hidden;
 }
 
-/* =========================================
-   CARDS
-========================================= */
+/* CARDS */
 
 .card {
   --card-width: clamp(155px, 20vw, 245px);
@@ -105,7 +97,6 @@
   position: absolute;
   top: 50%;
   left: 50%;
-
   width: var(--card-width);
 
   transform:
@@ -118,7 +109,6 @@
 
   opacity: 0.55;
   z-index: calc(10 - var(--depth));
-
   filter: blur(2px);
 
   transition:
@@ -135,23 +125,17 @@
   filter: blur(0);
 }
 
-/* Side cards */
-
 .sideCard {
   opacity: 0.7;
   filter: blur(1.5px);
 }
-
-/* Far cards */
 
 .farCard {
   opacity: 0.35;
   filter: blur(3px);
 }
 
-/* =========================================
-   CARD LINK
-========================================= */
+/* CARD LINK */
 
 .cardLink {
   display: block;
@@ -161,40 +145,29 @@
   outline: none;
 }
 
-/* =========================================
-   IMAGE STAGE
-========================================= */
+/* IMAGE STAGE */
 
 .imageStage {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-
   width: 100%;
   height: 290px;
-
   isolation: isolate;
   background: transparent;
 }
-
-/* Soft blurred background glow */
 
 .imageGlow {
   position: absolute;
   width: 72%;
   height: 65%;
-
   left: 14%;
   top: 18%;
-
   border-radius: 50%;
-
   background: rgba(47, 74, 60, 0.10);
-
   filter: blur(38px);
   opacity: 0;
-
   z-index: -1;
 
   transition:
@@ -207,17 +180,16 @@
   transform: scale(1.25);
 }
 
+/* CATEGORY IMAGE */
+
 .categoryImage {
   display: block;
-
   width: 100%;
   height: 100%;
-
   object-fit: contain;
   object-position: center;
-
   background: transparent;
-
+  opacity: 0;
   user-select: none;
   pointer-events: none;
 
@@ -226,66 +198,86 @@
   );
 
   transition:
+    opacity 0.45s ease,
     transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
     filter 0.8s ease;
 }
 
-/* Center image */
+.imageVisible {
+  opacity: 1;
+}
 
 .activeCard .categoryImage {
   transform: scale(1.12);
-
   filter: drop-shadow(
     0 22px 22px rgba(0, 0, 0, 0.18)
   );
 }
 
-/* Side image */
-
 .sideCard .categoryImage {
   transform: scale(0.90);
 }
-
-/* Far image */
 
 .farCard .categoryImage {
   transform: scale(0.82);
 }
 
-/* =========================================
-   PLACEHOLDER
-========================================= */
+/* IMAGE SKELETON */
+
+.imageSkeleton {
+  position: absolute;
+  inset: 8%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #e9ecea;
+}
+
+.imageSkeleton::after,
+.skeletonImage::after,
+.skeletonTitle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.75),
+    transparent
+  );
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* PLACEHOLDER */
 
 .placeholder {
   display: grid;
   width: 100%;
   height: 100%;
   place-items: center;
-
   border-radius: 18px;
-
   background: #eef0ee;
   color: #2f4a3c;
-
   font-family: 'Playfair Display', serif;
   font-size: 65px;
 }
 
-/* =========================================
-   CATEGORY INFO
-========================================= */
+/* CATEGORY INFO */
 
 .categoryInfo {
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 10px;
-
   margin-top: 12px;
-
   opacity: 0;
   visibility: hidden;
-
   transform: translateY(12px);
 
   transition:
@@ -309,24 +301,19 @@
   transform: translateY(0);
 }
 
-/* Arrow */
+/* ARROW */
 
 .arrow {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-
   width: 29px;
   height: 29px;
-
   flex-shrink: 0;
-
   border: 1px solid rgba(47, 74, 60, 0.3);
   border-radius: 50%;
-
   color: #2f4a3c;
   font-size: 16px;
-
   transition:
     background 0.25s ease,
     color 0.25s ease,
@@ -339,9 +326,7 @@
   transform: translate(2px, -2px);
 }
 
-/* =========================================
-   INDICATORS
-========================================= */
+/* INDICATORS */
 
 .indicators {
   display: flex;
@@ -355,13 +340,10 @@
   width: 6px;
   height: 6px;
   padding: 0;
-
   border: none;
   border-radius: 20px;
-
   background: #cbd1cc;
   cursor: pointer;
-
   transition:
     width 0.3s ease,
     background 0.3s ease;
@@ -373,8 +355,44 @@
 }
 
 /* =========================================
-   LOADING
+   FULL SKELETON LOADING
 ========================================= */
+
+.skeletonCard {
+  z-index: calc(10 - var(--depth));
+  opacity: 0.55;
+  filter: none;
+}
+
+.skeletonActive {
+  z-index: 20;
+  opacity: 1;
+}
+
+.skeletonSide {
+  opacity: 0.45;
+}
+
+.skeletonImage {
+  position: relative;
+  width: 100%;
+  height: 290px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #e9ecea;
+}
+
+.skeletonTitle {
+  position: relative;
+  width: 65%;
+  height: 17px;
+  margin: 12px auto 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #e9ecea;
+}
+
+/* LOADING */
 
 .loading {
   display: grid;
@@ -384,9 +402,7 @@
   font-size: 14px;
 }
 
-/* =========================================
-   TABLET
-========================================= */
+/* TABLET */
 
 @media (max-width: 900px) {
   .section {
@@ -401,14 +417,13 @@
     --card-width: 195px;
   }
 
-  .imageStage {
+  .imageStage,
+  .skeletonImage {
     height: 250px;
   }
 }
 
-/* =========================================
-   MOBILE: EXACTLY 3 CLOTHES
-========================================= */
+/* MOBILE */
 
 @media (max-width: 600px) {
   .section {
@@ -453,13 +468,12 @@
       translateZ(calc(var(--depth) * -70px));
   }
 
-  /* Hide categories beyond immediate neighbours */
-
   .farCard {
     display: none;
   }
 
-  .imageStage {
+  .imageStage,
+  .skeletonImage {
     height: 220px;
   }
 
@@ -499,9 +513,7 @@
   }
 }
 
-/* =========================================
-   SMALL MOBILE
-========================================= */
+/* SMALL MOBILE */
 
 @media (max-width: 380px) {
   .stage {
@@ -512,7 +524,8 @@
     --card-width: 125px;
   }
 
-  .imageStage {
+  .imageStage,
+  .skeletonImage {
     height: 195px;
   }
 
@@ -526,9 +539,7 @@
   }
 }
 
-/* =========================================
-   REDUCED MOTION
-========================================= */
+/* ACCESSIBILITY */
 
 @media (prefers-reduced-motion: reduce) {
   .card,
@@ -537,7 +548,11 @@
   .arrow,
   .indicator,
   .viewAll,
-  .imageGlow {
+  .imageGlow,
+  .imageSkeleton::after,
+  .skeletonImage::after,
+  .skeletonTitle::after {
     transition: none !important;
+    animation: none !important;
   }
 }
