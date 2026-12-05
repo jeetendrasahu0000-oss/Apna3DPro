@@ -263,6 +263,24 @@ export default function FloatingNav({ cartCount = 0 }) {
                   All collections
                 </Link>
               </li>
+              <li>
+  <Link to="/shop?newArrival=true" onClick={() => setOpen(false)}>
+    New Arrivals
+  </Link>
+</li>
+
+<li>
+  <Link to="/shop?featured=true" onClick={() => setOpen(false)}>
+    Featured Products
+  </Link>
+</li>
+
+<li>
+  <Link to="/shop?bestSeller=true" onClick={() => setOpen(false)}>
+    Best Sellers
+  </Link>
+</li>
+
 
               {CATEGORIES.map((category) => (
                 <li key={category.slug}>

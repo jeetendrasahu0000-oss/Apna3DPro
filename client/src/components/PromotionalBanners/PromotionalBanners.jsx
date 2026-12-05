@@ -7,7 +7,6 @@ import {
 } from 'react-icons/fi';
 
 import { api } from '../../api/client.js';
-
 import styles from './PromotionalBanners.module.css';
 
 const AUTO_SLIDE_MS = 5000;
@@ -18,13 +17,11 @@ export default function PromotionalBanners() {
   const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [textKey, setTextKey] = useState(0);
 
   const touchStartX = useRef(null);
 
-  // ---------------------------------------------
-  // LOAD PROMOTIONAL BANNERS
-  // ---------------------------------------------
-
+  // LOAD BANNERS
   useEffect(() => {
     let cancelled = false;
 
@@ -59,54 +56,60 @@ export default function PromotionalBanners() {
     };
   }, []);
 
-  // ---------------------------------------------
-  // AUTO SLIDER (pauses while hovering / touching)
-  // ---------------------------------------------
+  // CHANGE BANNER
+  const changeBanner = (nextIndex) => {
+    setActiveIndex(nextIndex);
+    setTextKey((key) => key + 1);
+  };
 
+  // NEXT BANNER
+  const goNext = () => {
+    if (banners.length <= 1) return;
+
+    setActiveIndex((current) => {
+      const next = (current + 1) % banners.length;
+      return next;
+    });
+
+    setTextKey((key) => key + 1);
+  };
+
+  // PREVIOUS BANNER
+  const goPrevious = () => {
+    if (banners.length <= 1) return;
+
+    setActiveIndex((current) => {
+      return (current - 1 + banners.length) % banners.length;
+    });
+
+    setTextKey((key) => key + 1);
+  };
+
+  // AUTO SLIDER
   useEffect(() => {
     if (banners.length <= 1 || paused) return undefined;
 
     const timer = window.setInterval(() => {
-      setActiveIndex((current) =>
-        current + 1 >= banners.length ? 0 : current + 1
-      );
+      setActiveIndex((current) => (current + 1) % banners.length);
+      setTextKey((key) => key + 1);
     }, AUTO_SLIDE_MS);
 
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [banners.length, paused, activeIndex]);
+    return () => window.clearInterval(timer);
+  }, [banners.length, paused]);
 
-  // ---------------------------------------------
-  // SLIDER CONTROLS
-  // ---------------------------------------------
-
-  const goPrevious = () => {
-    setActiveIndex((current) =>
-      current - 1 < 0 ? banners.length - 1 : current - 1
-    );
-  };
-
-  const goNext = () => {
-    setActiveIndex((current) =>
-      current + 1 >= banners.length ? 0 : current + 1
-    );
-  };
-
-  // ---------------------------------------------
-  // TOUCH SWIPE (mobile)
-  // ---------------------------------------------
-
+  // TOUCH START
   const handleTouchStart = (event) => {
     touchStartX.current = event.touches[0].clientX;
     setPaused(true);
   };
 
+  // TOUCH END
   const handleTouchEnd = (event) => {
-    if (touchStartX.current !== null) {
-      const delta = event.changedTouches[0].clientX - touchStartX.current;
+    if (touchStartX.current !== null && banners.length > 1) {
+      const delta =
+        event.changedTouches[0].clientX - touchStartX.current;
 
-      if (Math.abs(delta) > SWIPE_DISTANCE && banners.length > 1) {
+      if (Math.abs(delta) > SWIPE_DISTANCE) {
         if (delta < 0) {
           goNext();
         } else {
@@ -119,77 +122,27 @@ export default function PromotionalBanners() {
     setPaused(false);
   };
 
-  // ---------------------------------------------
-  // LOADING / EMPTY STATE
-  // ---------------------------------------------
-
+  // LOADING / EMPTY
   if (loading || banners.length === 0) {
     return null;
   }
 
   const activeBanner = banners[activeIndex];
 
-  if (!activeBanner) {
-    return null;
-  }
-
-  // ---------------------------------------------
-  // BANNER CONTENT
-  // ---------------------------------------------
-
-  const bannerContent = (
-    <>
-      <picture className={styles.picture}>
-        {activeBanner.mobileImage && (
-          <source
-            media="(max-width: 640px)"
-            srcSet={activeBanner.mobileImage}
-          />
-        )}
-
-        <img
-          src={activeBanner.desktopImage}
-          alt=""
-          className={styles.bannerImage}
-          loading="lazy"
-        />
-      </picture>
-
-      <div className={styles.overlay} />
-
-      <div className={styles.content}>
-        {activeBanner.subtitle && (
-          <span className={styles.subtitle}>{activeBanner.subtitle}</span>
-        )}
-
-        <h3>{activeBanner.title}</h3>
-
-        {activeBanner.description && <p>{activeBanner.description}</p>}
-
-        {activeBanner.buttonText && activeBanner.link && (
-          <span className={styles.cta}>
-            {activeBanner.buttonText}
-            <FiArrowUpRight aria-hidden="true" className={styles.ctaIcon} />
-          </span>
-        )}
-      </div>
-    </>
-  );
-
-  // ---------------------------------------------
-  // RENDER
-  // ---------------------------------------------
+  if (!activeBanner) return null;
 
   return (
     <section
       className={styles.section}
       aria-roledescription="carousel"
-      aria-labelledby="promo-heading"
+      aria-label="Offers and highlights"
     >
       <div className={styles.container}>
+
+        {/* SECTION HEADER */}
         <div className={styles.sectionHeader}>
           <div>
-            <h2 id="promo-heading">Offers &amp; highlights</h2>
+            <h2>Offers &amp; highlights</h2>
             <p>Latest collections and special deals.</p>
           </div>
 
@@ -214,6 +167,7 @@ export default function PromotionalBanners() {
           )}
         </div>
 
+        {/* FIXED SLIDER CONTAINER */}
         <div
           className={styles.slider}
           onMouseEnter={() => setPaused(true)}
@@ -222,32 +176,76 @@ export default function PromotionalBanners() {
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
         >
-          {activeBanner.link ? (
-            <Link
-              to={activeBanner.link}
-              className={styles.banner}
-              key={activeBanner._id}
-              aria-label={activeBanner.title || 'Promotional banner'}
+
+          {/* IMAGE SLIDER ONLY */}
+          <div className={styles.imageViewport}>
+            <div
+              className={styles.imageTrack}
+              style={{
+                transform: `translate3d(-${activeIndex * 100}%, 0, 0)`,
+              }}
             >
-              {bannerContent}
-            </Link>
-          ) : (
-            <div className={styles.banner} key={activeBanner._id}>
-              {bannerContent}
+              {banners.map((banner, index) => (
+                <div
+                  className={styles.imageSlide}
+                  key={banner._id || index}
+                >
+                  <picture className={styles.picture}>
+                    {banner.mobileImage && (
+                      <source
+                        media="(max-width: 640px)"
+                        srcSet={banner.mobileImage}
+                      />
+                    )}
+
+                    <img
+                      src={banner.desktopImage}
+                      alt={banner.title || 'APNA MENS WEAR'}
+                      className={styles.bannerImage}
+                      loading={index === 0 ? 'eager' : 'lazy'}
+                      draggable="false"
+                    />
+                  </picture>
+                </div>
+              ))}
             </div>
-          )}
+          </div>
+
+          {/* TITLE AND BUTTON ONLY */}
+          <div className={styles.content} key={textKey}>
+            <h3>{activeBanner.title}</h3>
+
+            {activeBanner.buttonText && activeBanner.link && (
+              <Link
+                to={activeBanner.link}
+                className={styles.cta}
+              >
+                {activeBanner.buttonText}
+
+                <FiArrowUpRight
+                  aria-hidden="true"
+                  className={styles.ctaIcon}
+                />
+              </Link>
+            )}
+          </div>
         </div>
 
+        {/* SLIDER DOTS */}
         {banners.length > 1 && (
           <div className={styles.dots}>
             {banners.map((banner, index) => (
               <button
                 type="button"
-                key={banner._id}
-                className={index === activeIndex ? styles.activeDot : ''}
-                onClick={() => setActiveIndex(index)}
+                key={banner._id || index}
+                className={
+                  index === activeIndex ? styles.activeDot : ''
+                }
+                onClick={() => changeBanner(index)}
                 aria-label={`Show banner ${index + 1}`}
-                aria-current={index === activeIndex ? 'true' : undefined}
+                aria-current={
+                  index === activeIndex ? 'true' : undefined
+                }
               />
             ))}
           </div>
