@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   FiArrowUpRight,
@@ -11,6 +11,37 @@ import styles from './PromotionalBanners.module.css';
 
 const AUTO_SLIDE_MS = 5000;
 const SWIPE_DISTANCE = 40;
+const PAGE_SIZE = 1;
+const REQUEST_THROTTLE_MS = 700;
+
+const getNetworkSettings = () => {
+  const connection =
+    navigator.connection ||
+    navigator.mozConnection ||
+    navigator.webkitConnection;
+
+  const effectiveType = connection?.effectiveType || '4g';
+  const saveData = connection?.saveData || false;
+
+  if (saveData || ['slow-2g', '2g'].includes(effectiveType)) {
+    return {
+      requestDelay: 2500,
+      autoSlide: 8000,
+    };
+  }
+
+  if (effectiveType === '3g') {
+    return {
+      requestDelay: 1400,
+      autoSlide: 6500,
+    };
+  }
+
+  return {
+    requestDelay: REQUEST_THROTTLE_MS,
+    autoSlide: AUTO_SLIDE_MS,
+  };
+};
 
 export default function PromotionalBanners() {
   const [banners, setBanners] = useState([]);
@@ -18,81 +49,171 @@ export default function PromotionalBanners() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [textKey, setTextKey] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const touchStartX = useRef(null);
+  const pageRef = useRef(1);
+  const hasMoreRef = useRef(true);
+  const requestRef = useRef(false);
+  const mountedRef = useRef(true);
+  const timerRef = useRef(null);
+  const bannersRef = useRef([]);
 
-  // LOAD BANNERS
+  const networkSettings = useRef(getNetworkSettings());
+
   useEffect(() => {
-    let cancelled = false;
+    bannersRef.current = banners;
+  }, [banners]);
 
-    const loadBanners = async () => {
-      try {
-        const response = await api('/banners?placement=home-promo');
+  // LOAD NEXT BANNER - ONE API REQUEST AT A TIME
+  const loadNextBanner = useCallback(async () => {
+    if (
+      requestRef.current ||
+      !hasMoreRef.current
+    ) {
+      return;
+    }
 
-        if (cancelled) return;
+    requestRef.current = true;
 
-        const list = Array.isArray(response?.banners)
-          ? response.banners
-          : [];
+    if (bannersRef.current.length > 0) {
+      setLoadingMore(true);
+    }
 
-        setBanners(list);
-        setActiveIndex(0);
-      } catch (error) {
-        if (!cancelled) {
-          console.error('Promotional banners load failed:', error);
-          setBanners([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+    try {
+      const response = await api(
+        `/banners?placement=home-promo&page=${pageRef.current}&limit=${PAGE_SIZE}`
+      );
+
+      if (!mountedRef.current) return;
+
+      const newBanners = Array.isArray(response?.banners)
+        ? response.banners
+        : [];
+
+      if (newBanners.length === 0) {
+        hasMoreRef.current = false;
+        return;
       }
-    };
 
-    loadBanners();
+      setBanners((previous) => {
+        const existingIds = new Set(
+          previous.map((banner) => banner._id)
+        );
+
+        const uniqueBanners = newBanners.filter(
+          (banner) => !existingIds.has(banner._id)
+        );
+
+        const updated = [...previous, ...uniqueBanners];
+
+        bannersRef.current = updated;
+
+        return updated;
+      });
+
+      pageRef.current += 1;
+
+      // Backend should return hasMore for reliable pagination.
+      if (
+        response?.hasMore === false ||
+        newBanners.length < PAGE_SIZE
+      ) {
+        hasMoreRef.current = false;
+      }
+    } catch (error) {
+      console.error('Promotional banner load failed:', error);
+    } finally {
+      requestRef.current = false;
+
+      if (mountedRef.current) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    }
+  }, []);
+
+  // INITIAL BANNER
+  useEffect(() => {
+    mountedRef.current = true;
+
+    loadNextBanner();
 
     return () => {
-      cancelled = true;
+      mountedRef.current = false;
+
+      if (timerRef.current) {
+        window.clearTimeout(timerRef.current);
+      }
     };
-  }, []);
+  }, [loadNextBanner]);
+
+  // PROGRESSIVELY LOAD NEXT BANNER
+  useEffect(() => {
+    if (!banners.length || !hasMoreRef.current) return;
+
+    const delay = networkSettings.current.requestDelay;
+
+    timerRef.current = window.setTimeout(() => {
+      loadNextBanner();
+    }, delay);
+
+    return () => {
+      if (timerRef.current) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, [banners.length, loadNextBanner]);
 
   // CHANGE BANNER
   const changeBanner = (nextIndex) => {
+    if (nextIndex < 0 || nextIndex >= banners.length) return;
+
     setActiveIndex(nextIndex);
     setTextKey((key) => key + 1);
   };
 
-  // NEXT BANNER
+  // NEXT
   const goNext = () => {
     if (banners.length <= 1) return;
 
     setActiveIndex((current) => {
       const next = (current + 1) % banners.length;
+
       return next;
     });
 
     setTextKey((key) => key + 1);
   };
 
-  // PREVIOUS BANNER
+  // PREVIOUS
   const goPrevious = () => {
     if (banners.length <= 1) return;
 
-    setActiveIndex((current) => {
-      return (current - 1 + banners.length) % banners.length;
-    });
+    setActiveIndex((current) => (
+      current - 1 + banners.length
+    ) % banners.length);
 
     setTextKey((key) => key + 1);
   };
 
-  // AUTO SLIDER
+  // AUTO SLIDE
   useEffect(() => {
     if (banners.length <= 1 || paused) return undefined;
 
     const timer = window.setInterval(() => {
-      setActiveIndex((current) => (current + 1) % banners.length);
+      setActiveIndex((current) => {
+        const next = current + 1;
+
+        if (next >= banners.length) {
+          return 0;
+        }
+
+        return next;
+      });
+
       setTextKey((key) => key + 1);
-    }, AUTO_SLIDE_MS);
+    }, networkSettings.current.autoSlide);
 
     return () => window.clearInterval(timer);
   }, [banners.length, paused]);
@@ -123,9 +244,19 @@ export default function PromotionalBanners() {
   };
 
   // LOADING / EMPTY
-  if (loading || banners.length === 0) {
-    return null;
+  if (loading && banners.length === 0) {
+    return (
+      <section className={styles.section}>
+        <div className={styles.skeleton}>
+          <div className={styles.skeletonImage} />
+          <div className={styles.skeletonLine} />
+          <div className={styles.skeletonButton} />
+        </div>
+      </section>
+    );
   }
+
+  if (banners.length === 0) return null;
 
   const activeBanner = banners[activeIndex];
 
@@ -139,7 +270,6 @@ export default function PromotionalBanners() {
     >
       <div className={styles.container}>
 
-        {/* SECTION HEADER */}
         <div className={styles.sectionHeader}>
           <div>
             <h2>Offers &amp; highlights</h2>
@@ -153,7 +283,7 @@ export default function PromotionalBanners() {
                 onClick={goPrevious}
                 aria-label="Previous banner"
               >
-                <FiChevronLeft aria-hidden="true" />
+                <FiChevronLeft />
               </button>
 
               <button
@@ -161,13 +291,12 @@ export default function PromotionalBanners() {
                 onClick={goNext}
                 aria-label="Next banner"
               >
-                <FiChevronRight aria-hidden="true" />
+                <FiChevronRight />
               </button>
             </div>
           )}
         </div>
 
-        {/* FIXED SLIDER CONTAINER */}
         <div
           className={styles.slider}
           onMouseEnter={() => setPaused(true)}
@@ -176,8 +305,6 @@ export default function PromotionalBanners() {
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
         >
-
-          {/* IMAGE SLIDER ONLY */}
           <div className={styles.imageViewport}>
             <div
               className={styles.imageTrack}
@@ -203,6 +330,7 @@ export default function PromotionalBanners() {
                       alt={banner.title || 'APNA MENS WEAR'}
                       className={styles.bannerImage}
                       loading={index === 0 ? 'eager' : 'lazy'}
+                      decoding="async"
                       draggable="false"
                     />
                   </picture>
@@ -211,7 +339,6 @@ export default function PromotionalBanners() {
             </div>
           </div>
 
-          {/* TITLE AND BUTTON ONLY */}
           <div className={styles.content} key={textKey}>
             <h3>{activeBanner.title}</h3>
 
@@ -221,17 +348,12 @@ export default function PromotionalBanners() {
                 className={styles.cta}
               >
                 {activeBanner.buttonText}
-
-                <FiArrowUpRight
-                  aria-hidden="true"
-                  className={styles.ctaIcon}
-                />
+                <FiArrowUpRight className={styles.ctaIcon} />
               </Link>
             )}
           </div>
         </div>
 
-        {/* SLIDER DOTS */}
         {banners.length > 1 && (
           <div className={styles.dots}>
             {banners.map((banner, index) => (
@@ -248,6 +370,12 @@ export default function PromotionalBanners() {
                 }
               />
             ))}
+          </div>
+        )}
+
+        {loadingMore && (
+          <div className={styles.loadingMore}>
+            Loading next banner...
           </div>
         )}
       </div>
