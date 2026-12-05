@@ -1,18 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FiArrowUpRight, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import {
+  FiArrowUpRight,
+  FiChevronLeft,
+  FiChevronRight,
+} from 'react-icons/fi';
 
 import styles from './BestSellerSection.module.css';
 
 const API_URL = import.meta.env.VITE_API_URL.replace(/\/$/, '');
 
-const AUTO_SLIDE_MS = 2000; // har 2 second me ek product slide
-const RESUME_DELAY_MS = 3000; // user ke touch/scroll ke baad itni der ruk kar dobara chalega
-const SCROLL_THROTTLE_MS = 100; // scroll event ko limit karta hai
-const RESIZE_DEBOUNCE_MS = 150; // resize ke baad hi measure karta hai
-const ARROW_THROTTLE_MS = 450; // arrow ko baar-baar dabane se bachata hai
+const PAGE_SIZE = 3;
+const IMAGE_GAP_MS = 350;
 
-/* ---------- small helpers ---------- */
+const AUTO_SLIDE_MS = 4000;
+const RESUME_DELAY_MS = 3000;
+const SCROLL_THROTTLE_MS = 100;
+const RESIZE_DEBOUNCE_MS = 150;
+const ARROW_THROTTLE_MS = 450;
 
 function debounce(fn, wait) {
   let timer;
@@ -61,7 +66,7 @@ const getProductImage = (product) => {
   if (product.primaryImage) {
     return typeof product.primaryImage === 'string'
       ? product.primaryImage
-      : product.primaryImage.url;
+      : product.primaryImage.url || '';
   }
 
   if (Array.isArray(product.images) && product.images.length) {
@@ -69,71 +74,240 @@ const getProductImage = (product) => {
     return primary?.url || product.images[0]?.url || '';
   }
 
-  const color = product.colors?.find((item) => item.isActive !== false);
+  const color = product.colors?.find(
+    (item) => item.isActive !== false
+  );
 
   return color?.images?.front || product.image || '';
 };
 
-const formatPrice = (price) => {
-  return Number(price || 0).toLocaleString('en-IN', {
+const formatPrice = (price) =>
+  Number(price || 0).toLocaleString('en-IN', {
     style: 'currency',
     currency: 'INR',
     maximumFractionDigits: 0,
   });
-};
+
+/* ---------- Skeleton ---------- */
+
+const ProductSkeleton = () => (
+  <li className={styles.slide} aria-hidden="true">
+    <div className={styles.skeletonImage} />
+    <div className={styles.skeletonShort} />
+    <div className={styles.skeletonLine} />
+  </li>
+);
+
+/* ---------- Component ---------- */
 
 const BestSellerSection = () => {
   const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+
+  const [loadedImages, setLoadedImages] = useState({});
+  const [failedImages, setFailedImages] = useState({});
+
   const [canPrev, setCanPrev] = useState(false);
-  const [canNext, setCanNext] = useState(true);
+  const [canNext, setCanNext] = useState(false);
 
   const trackRef = useRef(null);
   const sectionRef = useRef(null);
 
-  // autoplay ko rokne ke reasons
+  const pageRef = useRef(1);
+  const requestRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  const imageQueueRef = useRef([]);
+  const imageLoadingRef = useRef(false);
+  const imageTimerRef = useRef(null);
+
   const hoverRef = useRef(false);
   const focusRef = useRef(false);
   const touchingRef = useRef(false);
   const inViewRef = useRef(true);
 
-  /* ---------- fetch ---------- */
+  /* ---------- Sequential image queue ---------- */
 
-  useEffect(() => {
-    let isMounted = true;
+  const processImageQueue = useCallback(() => {
+    if (imageLoadingRef.current) return;
 
-    const fetchBestSellers = async () => {
-      try {
-        const response = await fetch(`${API_URL}/products/best-sellers`, {
-          credentials: 'include',
-        });
+    const next = imageQueueRef.current.shift();
 
-        const data = await response.json();
+    if (!next) return;
 
-        if (!response.ok) {
-          throw new Error(data.message || 'Unable to load best sellers');
-        }
+    const { id, url } = next;
 
-        if (isMounted) {
-          setProducts(data.products || []);
-        }
-      } catch (error) {
-        console.error('Best sellers loading failed:', error);
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+    if (!url) {
+      setFailedImages((prev) => ({
+        ...prev,
+        [id]: true,
+      }));
+
+      imageTimerRef.current = setTimeout(
+        processImageQueue,
+        IMAGE_GAP_MS
+      );
+
+      return;
+    }
+
+    imageLoadingRef.current = true;
+
+    const image = new Image();
+    image.decoding = 'async';
+
+    const finish = (success) => {
+      if (!mountedRef.current) return;
+
+      imageLoadingRef.current = false;
+
+      if (success) {
+        setLoadedImages((prev) => ({
+          ...prev,
+          [id]: true,
+        }));
+      } else {
+        setFailedImages((prev) => ({
+          ...prev,
+          [id]: true,
+        }));
       }
+
+      imageTimerRef.current = setTimeout(
+        processImageQueue,
+        IMAGE_GAP_MS
+      );
     };
 
-    fetchBestSellers();
+    image.onload = () => finish(true);
+    image.onerror = () => finish(false);
+    image.src = url;
+  }, []);
+
+  /* ---------- Add new products to image queue ---------- */
+
+  useEffect(() => {
+    const queuedIds = new Set(
+      imageQueueRef.current.map((item) => item.id)
+    );
+
+    products.forEach((product) => {
+      const id = product._id;
+
+      if (
+        loadedImages[id] ||
+        failedImages[id] ||
+        queuedIds.has(id)
+      ) {
+        return;
+      }
+
+      imageQueueRef.current.push({
+        id,
+        url: getProductImage(product),
+      });
+    });
+
+    processImageQueue();
+  }, [products, loadedImages, failedImages, processImageQueue]);
+
+  /* ---------- Fetch products in batches of 3 ---------- */
+
+  const fetchProducts = useCallback(async (page) => {
+    if (requestRef.current || !hasMore) return;
+
+    requestRef.current = true;
+
+    if (page === 1) {
+      setInitialLoading(true);
+    } else {
+      setLoadingMore(true);
+    }
+
+    try {
+      const response = await fetch(
+        `${API_URL}/products?bestSeller=true&page=${page}&limit=${PAGE_SIZE}`,
+        {
+          credentials: 'include',
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || 'Unable to load best sellers'
+        );
+      }
+
+      const incomingProducts = data.products || [];
+
+      setProducts((previous) => {
+        const existingIds = new Set(
+          previous.map((product) => product._id)
+        );
+
+        const uniqueProducts = incomingProducts.filter(
+          (product) => !existingIds.has(product._id)
+        );
+
+        return [...previous, ...uniqueProducts];
+      });
+
+      pageRef.current = page;
+
+      // Agar 3 se kam products mile, to aur products nahi hain.
+      if (incomingProducts.length < PAGE_SIZE) {
+        setHasMore(false);
+      }
+    } catch (error) {
+      console.error('Best sellers loading failed:', error);
+    } finally {
+      requestRef.current = false;
+      setInitialLoading(false);
+      setLoadingMore(false);
+    }
+  }, [hasMore]);
+
+  /* ---------- Initial fetch ---------- */
+
+  useEffect(() => {
+    mountedRef.current = true;
+    fetchProducts(1);
 
     return () => {
-      isMounted = false;
+      mountedRef.current = false;
+
+      clearTimeout(imageTimerRef.current);
+      imageQueueRef.current = [];
     };
   }, []);
 
-  /* ---------- carousel helpers ---------- */
+  /* ---------- Load more when user reaches carousel end ---------- */
+
+  const loadMoreProducts = useCallback(() => {
+    if (
+      requestRef.current ||
+      loadingMore ||
+      initialLoading ||
+      !hasMore
+    ) {
+      return;
+    }
+
+    const nextPage = pageRef.current + 1;
+
+    fetchProducts(nextPage);
+  }, [
+    fetchProducts,
+    hasMore,
+    loadingMore,
+    initialLoading,
+  ]);
+
+  /* ---------- Carousel helpers ---------- */
 
   const getStep = () => {
     const track = trackRef.current;
@@ -141,7 +315,8 @@ const BestSellerSection = () => {
 
     if (!track || !firstItem) return 0;
 
-    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    const gap =
+      parseFloat(getComputedStyle(track).columnGap) || 0;
 
     return firstItem.getBoundingClientRect().width + gap;
   };
@@ -153,10 +328,37 @@ const BestSellerSection = () => {
     const maxScroll = track.scrollWidth - track.clientWidth;
 
     setCanPrev(track.scrollLeft > 4);
-    setCanNext(track.scrollLeft < maxScroll - 4);
+
+    setCanNext(
+      hasMore || track.scrollLeft < maxScroll - 4
+    );
   };
 
-  // User touch / wheel / click ke baad autoplay thodi der rukta hai (debounce)
+  /* ---------- Scroll handler ---------- */
+
+  const handleScroll = useMemo(
+    () =>
+      throttle(() => {
+        const track = trackRef.current;
+        if (!track) return;
+
+        updateEdges();
+
+        const remaining =
+          track.scrollWidth -
+          track.scrollLeft -
+          track.clientWidth;
+
+        // End se pehle hi agle 3 products mangao.
+        if (remaining < track.clientWidth * 1.5) {
+          loadMoreProducts();
+        }
+      }, SCROLL_THROTTLE_MS),
+    [loadMoreProducts]
+  );
+
+  /* ---------- Pause / resume autoplay ---------- */
+
   const resumeAutoplay = useMemo(
     () =>
       debounce(() => {
@@ -170,7 +372,8 @@ const BestSellerSection = () => {
     resumeAutoplay();
   };
 
-  // Arrow click throttle: baar-baar click karne par bhi ek hi baar slide hoga
+  /* ---------- Arrow throttle ---------- */
+
   const slideByArrow = useMemo(
     () =>
       throttle(
@@ -178,7 +381,10 @@ const BestSellerSection = () => {
           const track = trackRef.current;
           if (!track) return;
 
-          track.scrollBy({ left: direction * getStep(), behavior: 'smooth' });
+          track.scrollBy({
+            left: direction * getStep(),
+            behavior: 'smooth',
+          });
         },
         ARROW_THROTTLE_MS,
         { trailing: false }
@@ -191,34 +397,41 @@ const BestSellerSection = () => {
     slideByArrow(direction);
   };
 
-  /* ---------- scroll + resize listeners (throttle / debounce) ---------- */
+  /* ---------- Scroll and resize listeners ---------- */
 
   useEffect(() => {
     const track = trackRef.current;
-    if (!track || loading || products.length === 0) return undefined;
 
-    const onScroll = throttle(updateEdges, SCROLL_THROTTLE_MS);
+    if (!track || initialLoading) return undefined;
+
     const onResize = debounce(updateEdges, RESIZE_DEBOUNCE_MS);
 
     updateEdges();
 
-    track.addEventListener('scroll', onScroll, { passive: true });
+    track.addEventListener('scroll', handleScroll, {
+      passive: true,
+    });
+
     window.addEventListener('resize', onResize);
 
     return () => {
-      track.removeEventListener('scroll', onScroll);
+      track.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', onResize);
-      onScroll.cancel();
-      onResize.cancel();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, products.length]);
 
-  /* ---------- viewport visibility ---------- */
+      onResize.cancel();
+      handleScroll.cancel();
+    };
+  }, [initialLoading, handleScroll, products.length]);
+
+  /* ---------- Viewport visibility ---------- */
 
   useEffect(() => {
     const section = sectionRef.current;
-    if (!section || typeof IntersectionObserver === 'undefined') {
+
+    if (
+      !section ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
       return undefined;
     }
 
@@ -234,10 +447,12 @@ const BestSellerSection = () => {
     return () => observer.disconnect();
   }, []);
 
-  /* ---------- autoplay: har 2 second, loop me ---------- */
+  /* ---------- Autoplay ---------- */
 
   useEffect(() => {
-    if (loading || products.length < 2) return undefined;
+    if (initialLoading || products.length < 2) {
+      return undefined;
+    }
 
     const reduceMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
@@ -263,30 +478,46 @@ const BestSellerSection = () => {
       if (maxScroll <= 4) return;
 
       if (track.scrollLeft >= maxScroll - 4) {
-        // end tak pahunch gaye -> wapas shuru se, loop chalta rahe
-        track.scrollTo({ left: 0, behavior: 'smooth' });
+        if (hasMore) {
+          loadMoreProducts();
+        } else {
+          track.scrollTo({
+            left: 0,
+            behavior: 'smooth',
+          });
+        }
       } else {
-        track.scrollBy({ left: getStep(), behavior: 'smooth' });
+        track.scrollBy({
+          left: getStep(),
+          behavior: 'smooth',
+        });
       }
     }, AUTO_SLIDE_MS);
 
     return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, products.length]);
+  }, [
+    initialLoading,
+    products.length,
+    hasMore,
+    loadMoreProducts,
+  ]);
 
-  /* ---------- cleanup ---------- */
+  /* ---------- Cleanup ---------- */
 
   useEffect(
     () => () => {
       resumeAutoplay.cancel();
       slideByArrow.cancel();
+      handleScroll.cancel();
     },
-    [resumeAutoplay, slideByArrow]
+    [resumeAutoplay, slideByArrow, handleScroll]
   );
 
-  if (!loading && products.length === 0) {
+  if (!initialLoading && products.length === 0) {
     return null;
   }
+
+  /* ---------- Render ---------- */
 
   return (
     <section
@@ -336,7 +567,10 @@ const BestSellerSection = () => {
               </button>
             </div>
 
-            <Link to="/shop" className={styles.viewAll}>
+            <Link
+              to="/shop?bestSeller=true"
+              className={styles.viewAll}
+            >
               View all
               <FiArrowUpRight
                 aria-hidden="true"
@@ -346,101 +580,131 @@ const BestSellerSection = () => {
           </div>
         </div>
 
-        {loading ? (
-          <ul className={styles.track} aria-hidden="true">
-            {[1, 2, 3, 4].map((item) => (
-              <li className={styles.slide} key={item}>
-                <div className={styles.skeletonImage} />
-                <div className={styles.skeletonShort} />
-                <div className={styles.skeletonLine} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <ul
-            ref={trackRef}
-            className={styles.track}
-            onTouchStart={pauseTemporarily}
-            onTouchEnd={pauseTemporarily}
-            onPointerDown={pauseTemporarily}
-            onWheel={(event) => {
-              if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
-                pauseTemporarily();
-              }
-            }}
-          >
-            {products.map((product) => {
-              const image = getProductImage(product);
-              const title = product.title || product.name;
-              const price = Number(
-                product.pricePerPiece ?? product.price ?? 0
-              );
-              const discountPrice = Number(product.discountPrice || 0);
+        <ul
+          ref={trackRef}
+          className={styles.track}
+          aria-busy={initialLoading || loadingMore}
+          onTouchStart={pauseTemporarily}
+          onTouchEnd={pauseTemporarily}
+          onPointerDown={pauseTemporarily}
+          onWheel={(event) => {
+            if (
+              Math.abs(event.deltaX) >
+              Math.abs(event.deltaY)
+            ) {
+              pauseTemporarily();
+            }
+          }}
+        >
+          {initialLoading
+            ? [1, 2, 3].map((item) => (
+                <ProductSkeleton key={item} />
+              ))
+            : products.map((product) => {
+                const image = getProductImage(product);
+                const title = product.title || product.name;
 
-              const hasDiscount =
-                price > 0 && discountPrice > 0 && discountPrice < price;
+                const price = Number(
+                  product.pricePerPiece ??
+                    product.price ??
+                    0
+                );
 
-              const finalPrice = hasDiscount ? discountPrice : price;
+                const discountPrice = Number(
+                  product.discountPrice || 0
+                );
 
-              const discountPercentage = hasDiscount
-                ? Math.round(((price - discountPrice) / price) * 100)
-                : 0;
+                const hasDiscount =
+                  price > 0 &&
+                  discountPrice > 0 &&
+                  discountPrice < price;
 
-              const category =
-                product.category?.name || product.category || '';
+                const finalPrice = hasDiscount
+                  ? discountPrice
+                  : price;
 
-              return (
-                <li className={styles.slide} key={product._id}>
-                  <Link
-                    to={`/product/${product.slug}`}
-                    className={styles.productCard}
-                    draggable="false"
+                const discountPercentage = hasDiscount
+                  ? Math.round(
+                      ((price - discountPrice) / price) * 100
+                    )
+                  : 0;
+
+                const category =
+                  product.category?.name ||
+                  product.category ||
+                  '';
+
+                const imageLoaded = loadedImages[product._id];
+                const imageFailed = failedImages[product._id];
+
+                return (
+                  <li
+                    className={styles.slide}
+                    key={product._id}
                   >
-                    <div className={styles.imageWrapper}>
-                      {image ? (
-                        <img
-                          src={image}
-                          alt={title}
-                          loading="lazy"
-                          draggable="false"
-                          className={styles.productImage}
-                        />
-                      ) : (
-                        <div className={styles.imageFallback}>
-                          Apna Mens Wear
-                        </div>
-                      )}
+                    <Link
+                      to={`/product/${product.slug}`}
+                      className={styles.productCard}
+                      draggable="false"
+                    >
+                      <div className={styles.imageWrapper}>
+                        {!imageLoaded && !imageFailed && (
+                          <div className={styles.skeletonImage} />
+                        )}
 
-                      {hasDiscount && (
-                        <span className={styles.discountBadge}>
-                          {discountPercentage}% off
-                        </span>
-                      )}
-                    </div>
+                        {image && imageLoaded && !imageFailed ? (
+                          <img
+                            src={image}
+                            alt={title}
+                            loading="eager"
+                            decoding="async"
+                            draggable="false"
+                            className={styles.productImage}
+                          />
+                        ) : imageFailed || !image ? (
+                          <div className={styles.imageFallback}>
+                            Apna Mens Wear
+                          </div>
+                        ) : null}
 
-                    <div className={styles.productInfo}>
-                      {(category || product.fabric) && (
-                        <span className={styles.meta}>
-                          {[category, product.fabric]
-                            .filter(Boolean)
-                            .join(' / ')}
-                        </span>
-                      )}
-
-                      <h3>{title}</h3>
-
-                      <div className={styles.priceRow}>
-                        <strong>{formatPrice(finalPrice)}</strong>
-
-                        {hasDiscount && <del>{formatPrice(price)}</del>}
+                        {hasDiscount && (
+                          <span className={styles.discountBadge}>
+                            {discountPercentage}% off
+                          </span>
+                        )}
                       </div>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+
+                      <div className={styles.productInfo}>
+                        {(category || product.fabric) && (
+                          <span className={styles.meta}>
+                            {[category, product.fabric]
+                              .filter(Boolean)
+                              .join(' / ')}
+                          </span>
+                        )}
+
+                        <h3>{title}</h3>
+
+                        <div className={styles.priceRow}>
+                          <strong>
+                            {formatPrice(finalPrice)}
+                          </strong>
+
+                          {hasDiscount && (
+                            <del>{formatPrice(price)}</del>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+
+          {loadingMore &&
+            [1, 2, 3].map((item) => (
+              <ProductSkeleton key={`more-${item}`} />
+            ))}
+        </ul>
       </div>
     </section>
   );
