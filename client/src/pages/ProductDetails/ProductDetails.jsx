@@ -1131,9 +1131,7 @@ export default function ProductDetails() {
                       aria-hidden="true"
                     />
 
-                    {wishlistActive
-                      ? 'Wishlisted'
-                      : 'Wishlist'}
+                   
                   </button>
 
                   {/* ADD TO CART BUTTON */}
