@@ -727,3 +727,10 @@
 .wishlistActive svg {
   fill: #e53950;
 }
+/* MOBILE PRODUCT PAGE BOTTOM SPACE FIX */
+
+@media (max-width: 600px) {
+  .page {
+    padding-bottom: 70px !important;
+  }
+}
