@@ -7,6 +7,7 @@ import {
   FiMinus,
   FiPlus,
   FiShoppingBag,
+  FiHeart,
 } from 'react-icons/fi';
 
 import { api } from '../../api/client.js';
@@ -15,6 +16,11 @@ import RelatedProducts from './RelatedProducts.jsx';
 import SEO from '../../components/SEO/SEO.jsx';
 import ProductSEO from '../../components/SEO/ProductSEO.jsx';
 import BreadcrumbSchema from '../../components/SEO/BreadcrumbSchema.jsx';
+
+import {
+  isWishlisted,
+  toggleWishlist,
+} from '../../utils/wishlist.js';
 
 import styles from './ProductDetails.module.css';
 
@@ -205,6 +211,9 @@ export default function ProductDetails() {
   const [notice, setNotice] = useState('');
   const [failedImages, setFailedImages] = useState({});
 
+  // WISHLIST STATE
+  const [wishlistActive, setWishlistActive] = useState(false);
+
   const touchStartX = useRef(null);
 
   // LOAD PRODUCT
@@ -251,6 +260,10 @@ export default function ProductDetails() {
               ? firstBottomSize
               : firstBottomSize?.name || ''
           );
+
+          setWishlistActive(
+            isWishlisted(item._id || item.id)
+          );
         }
       } catch (err) {
         if (!ignore) {
@@ -276,6 +289,25 @@ export default function ProductDetails() {
       ignore = true;
     };
   }, [slug]);
+
+  // WISHLIST
+
+  function handleWishlist() {
+    if (!product) return;
+
+    const productId = product._id || product.id;
+
+    if (!productId) return;
+
+    const result = toggleWishlist(product);
+
+    const active =
+      typeof result === 'boolean'
+        ? result
+        : isWishlisted(productId);
+
+    setWishlistActive(active);
+  }
 
   // PRODUCT DATA
 
@@ -867,8 +899,6 @@ export default function ProductDetails() {
                     </span>
                   </>
                 )}
-
-             
               </div>
 
               {(product.description || product.fabric) && (
@@ -1057,7 +1087,7 @@ export default function ProductDetails() {
                 )}
               </div>
 
-              {/* ADD TO CART */}
+              {/* ADD TO CART + WISHLIST */}
 
               <div className={styles.actionBar}>
                 {notice && (
@@ -1079,6 +1109,34 @@ export default function ProductDetails() {
                       )}
                     </strong>
                   </div>
+
+                  {/* WISHLIST BUTTON */}
+
+                  <button
+                    type="button"
+                    className={`${styles.wishlistButton} ${
+                      wishlistActive
+                        ? styles.wishlistActive
+                        : ''
+                    }`}
+                    onClick={handleWishlist}
+                    aria-label={
+                      wishlistActive
+                        ? 'Remove from wishlist'
+                        : 'Add to wishlist'
+                    }
+                    aria-pressed={wishlistActive}
+                  >
+                    <FiHeart
+                      aria-hidden="true"
+                    />
+
+                    {wishlistActive
+                      ? 'Wishlisted'
+                      : 'Wishlist'}
+                  </button>
+
+                  {/* ADD TO CART BUTTON */}
 
                   <button
                     type="button"
@@ -1104,7 +1162,8 @@ export default function ProductDetails() {
               </div>
             </section>
           </div>
-          <RelatedProducts slug={product.slug}/>
+
+          <RelatedProducts slug={product.slug} />
         </div>
       </main>
     </>

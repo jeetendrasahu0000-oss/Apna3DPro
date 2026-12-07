@@ -691,3 +691,39 @@
     animation: none;
   }
 }
+
+.wishlistButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px;
+  background: transparent;
+  border: 1px solid #222;
+  border-radius: 26px;
+  color: #222;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.wishlistButton svg {
+  width: 18px;
+  height: 18px;
+}
+
+.wishlistButton:hover {
+  background: #f5f5f5;
+}
+
+.wishlistActive {
+  color: #e53950;
+  border-color: #e53950;
+  background: rgba(229, 57, 80, 0.06);
+}
+
+.wishlistActive svg {
+  fill: #e53950;
+}

@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FiArrowUpRight, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import {
+  FiArrowUpRight,
+  FiChevronLeft,
+  FiChevronRight,
+} from 'react-icons/fi';
+
+import ProductCardActions from '../ProductCardActions/ProductCardActions.jsx';
 
 import useAutoCarousel from './useAutoCarousel.js';
 import styles from './NewArrivals.module.css';
@@ -19,7 +25,9 @@ const getImage = (product) => {
     return primary?.url || product.images[0]?.url || '';
   }
 
-  const color = product.colors?.find((item) => item.isActive !== false);
+  const color = product.colors?.find(
+    (item) => item.isActive !== false
+  );
 
   return color?.images?.front || product.image || '';
 };
@@ -53,7 +61,9 @@ export default function NewArrivals() {
         const data = await response.json();
 
         if (!response.ok) {
-          throw new Error(data.message || 'Unable to load new arrivals');
+          throw new Error(
+            data.message || 'Unable to load new arrivals'
+          );
         }
 
         if (mounted) {
@@ -62,12 +72,16 @@ export default function NewArrivals() {
           setProducts(
             list.filter(
               (product) =>
-                product.isActive !== false && product.status !== 'draft'
+                product.isActive !== false &&
+                product.status !== 'draft'
             )
           );
         }
       } catch (error) {
-        console.error('New arrivals loading failed:', error);
+        console.error(
+          'New arrivals loading failed:',
+          error
+        );
       } finally {
         if (mounted) setLoading(false);
       }
@@ -90,10 +104,18 @@ export default function NewArrivals() {
       {...carousel.sectionProps}
     >
       <div className={styles.container}>
+
+        {/* ---------- Heading ---------- */}
+
         <div className={styles.heading}>
           <div>
-            <h2 id="arrivals-heading">New arrivals</h2>
-            <p>Fresh styles, just added.</p>
+            <h2 id="arrivals-heading">
+              New arrivals
+            </h2>
+
+            <p>
+              Fresh styles, just added.
+            </p>
           </div>
 
           <div className={styles.actions}>
@@ -119,8 +141,12 @@ export default function NewArrivals() {
               </button>
             </div>
 
-            <Link to="/shop" className={styles.viewAll}>
+            <Link
+              to="/shop"
+              className={styles.viewAll}
+            >
               View all
+
               <FiArrowUpRight
                 aria-hidden="true"
                 className={styles.viewAllIcon}
@@ -129,10 +155,18 @@ export default function NewArrivals() {
           </div>
         </div>
 
+        {/* ---------- Loading Skeleton ---------- */}
+
         {loading ? (
-          <ul className={styles.track} aria-hidden="true">
+          <ul
+            className={styles.track}
+            aria-hidden="true"
+          >
             {[1, 2, 3, 4].map((item) => (
-              <li className={styles.slide} key={item}>
+              <li
+                className={styles.slide}
+                key={item}
+              >
                 <div className={styles.skeletonImage} />
                 <div className={styles.skeletonShort} />
                 <div className={styles.skeletonLine} />
@@ -140,6 +174,9 @@ export default function NewArrivals() {
             ))}
           </ul>
         ) : (
+
+          /* ---------- Products ---------- */
+
           <ul
             ref={carousel.trackRef}
             className={styles.track}
@@ -148,67 +185,110 @@ export default function NewArrivals() {
             {products.map((product) => {
               const image = getImage(product);
               const title = product.title || product.name;
-              const price = Number(product.pricePerPiece ?? product.price ?? 0);
-              const discount = Number(product.discountPrice || 0);
+
+              const price = Number(
+                product.pricePerPiece ??
+                product.price ??
+                0
+              );
+
+              const discount = Number(
+                product.discountPrice || 0
+              );
 
               const hasDiscount =
-                price > 0 && discount > 0 && discount < price;
+                price > 0 &&
+                discount > 0 &&
+                discount < price;
 
-              const finalPrice = hasDiscount ? discount : price;
+              const finalPrice = hasDiscount
+                ? discount
+                : price;
 
               const discountPercentage = hasDiscount
-                ? Math.round(((price - discount) / price) * 100)
+                ? Math.round(
+                    ((price - discount) / price) * 100
+                  )
                 : 0;
 
               const category =
-                product.category?.name || product.category || '';
+                product.category?.name ||
+                product.category ||
+                '';
 
               return (
-                <li className={styles.slide} key={product._id}>
-                  <Link
-                    to={`/product/${product.slug}`}
-                    className={styles.productCard}
-                    draggable="false"
-                  >
-                    <div className={styles.imageWrapper}>
-                      {image ? (
-                        <img
-                          src={image}
-                          alt={title}
-                          loading="lazy"
-                          draggable="false"
-                          className={styles.productImage}
-                        />
-                      ) : (
-                        <div className={styles.imageFallback}>
-                          Apna Mens Wear
-                        </div>
-                      )}
+                <li
+                  className={styles.slide}
+                  key={product._id}
+                >
 
-                      {hasDiscount && (
-                        <span className={styles.discountBadge}>
-                          {discountPercentage}% off
-                        </span>
-                      )}
-                    </div>
+                  {/* ---------- Product Card ---------- */}
 
-                    <div className={styles.productInfo}>
-                      {(category || product.fabric) && (
-                        <span className={styles.meta}>
-                          {[category, product.fabric]
-                            .filter(Boolean)
-                            .join(' / ')}
-                        </span>
-                      )}
+                  <div className={styles.productCard}>
 
-                      <h3>{title}</h3>
+                    {/* Product Details Link */}
 
-                      <div className={styles.priceRow}>
-                        <strong>{formatPrice(finalPrice)}</strong>
-                        {hasDiscount && <del>{formatPrice(price)}</del>}
+                    <Link
+                      to={`/product/${product.slug}`}
+                      className={styles.productLink}
+                      draggable="false"
+                    >
+                      <div className={styles.imageWrapper}>
+                        {image ? (
+                          <img
+                            src={image}
+                            alt={title}
+                            loading="lazy"
+                            draggable="false"
+                            className={styles.productImage}
+                          />
+                        ) : (
+                          <div className={styles.imageFallback}>
+                            Apna Mens Wear
+                          </div>
+                        )}
+
+                        {hasDiscount && (
+                          <span className={styles.discountBadge}>
+                            {discountPercentage}% off
+                          </span>
+                        )}
                       </div>
-                    </div>
-                  </Link>
+
+                      {/* Product Information */}
+
+                      <div className={styles.productInfo}>
+                        {(category || product.fabric) && (
+                          <span className={styles.meta}>
+                            {[category, product.fabric]
+                              .filter(Boolean)
+                              .join(' / ')}
+                          </span>
+                        )}
+
+                        <h3>{title}</h3>
+
+                        <div className={styles.priceRow}>
+                          <strong>
+                            {formatPrice(finalPrice)}
+                          </strong>
+
+                          {hasDiscount && (
+                            <del>
+                              {formatPrice(price)}
+                            </del>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+
+                    {/* ---------- Wishlist + Add To Cart ---------- */}
+
+                    <ProductCardActions
+                      product={product}
+                    />
+
+                  </div>
                 </li>
               );
             })}

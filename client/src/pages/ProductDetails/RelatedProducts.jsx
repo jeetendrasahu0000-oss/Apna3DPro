@@ -4,6 +4,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 
 import { api } from '../../api/client.js';
 import useAutoCarousel from '../../components/Home/useAutoCarousel';
+import ProductCardActions from '../../components/ProductCardActions/ProductCardActions.jsx';
 import styles from './RelatedProducts.module.css';
 
 function getImage(product) {
@@ -50,46 +51,50 @@ function ProductCard({ product }) {
 
   return (
     <li className={styles.slide}>
-      <Link
-        to={`/product/${product.slug}`}
-        className={styles.productCard}
-        draggable="false"
-      >
-        <div className={styles.imageWrapper}>
-          {image ? (
-            <img
-              src={image}
-              alt={title}
-              loading="lazy"
-              draggable="false"
-              className={styles.productImage}
-            />
-          ) : (
-            <div className={styles.imageFallback}>Apna Mens Wear</div>
-          )}
+      <div className={styles.productCardWrapper}>
+        <Link
+          to={`/product/${product.slug}`}
+          className={styles.productCard}
+          draggable="false"
+        >
+          <div className={styles.imageWrapper}>
+            {image ? (
+              <img
+                src={image}
+                alt={title}
+                loading="lazy"
+                draggable="false"
+                className={styles.productImage}
+              />
+            ) : (
+              <div className={styles.imageFallback}>Apna Mens Wear</div>
+            )}
 
-          {hasDiscount && (
-            <span className={styles.discountBadge}>
-              {discountPercentage}% off
-            </span>
-          )}
-        </div>
-
-        <div className={styles.productInfo}>
-          {(category || product?.fabric) && (
-            <span className={styles.meta}>
-              {[category, product?.fabric].filter(Boolean).join(' / ')}
-            </span>
-          )}
-
-          <h3>{title}</h3>
-
-          <div className={styles.priceRow}>
-            <strong>{formatPrice(finalPrice)}</strong>
-            {hasDiscount && <del>{formatPrice(price)}</del>}
+            {hasDiscount && (
+              <span className={styles.discountBadge}>
+                {discountPercentage}% off
+              </span>
+            )}
           </div>
-        </div>
-      </Link>
+
+          <div className={styles.productInfo}>
+            {(category || product?.fabric) && (
+              <span className={styles.meta}>
+                {[category, product?.fabric].filter(Boolean).join(' / ')}
+              </span>
+            )}
+
+            <h3>{title}</h3>
+
+            <div className={styles.priceRow}>
+              <strong>{formatPrice(finalPrice)}</strong>
+              {hasDiscount && <del>{formatPrice(price)}</del>}
+            </div>
+          </div>
+        </Link>
+
+        <ProductCardActions product={product} />
+      </div>
     </li>
   );
 }
@@ -164,7 +169,10 @@ function ProductSection({ id, title, subtitle, products, loading }) {
           {...carousel.trackProps}
         >
           {products.map((product) => (
-            <ProductCard key={product._id} product={product} />
+            <ProductCard
+              key={product._id || product.id}
+              product={product}
+            />
           ))}
         </ul>
       )}
@@ -190,10 +198,14 @@ export default function RelatedProducts({ slug }) {
         setLoading(true);
         setError('');
 
-        const data = await api(`/products/${encodeURIComponent(slug)}/related`);
+        const data = await api(
+          `/products/${encodeURIComponent(slug)}/related`
+        );
 
         if (!data?.success) {
-          throw new Error(data?.message || 'Unable to load recommendations.');
+          throw new Error(
+            data?.message || 'Unable to load recommendations.'
+          );
         }
 
         if (!ignore) {
