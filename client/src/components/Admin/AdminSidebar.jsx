@@ -11,6 +11,7 @@ import {
   Settings,
   ChevronDown,
   X,
+  MessageSquare,
 } from 'lucide-react';
 
 import styles from './AdminSidebar.module.css';
@@ -59,6 +60,15 @@ const menuItems = [
     icon: Image,
     color: 'cyan',
   },
+
+  // CONTACT MESSAGES
+  {
+    label: 'CONTACT MESSAGES',
+    path: '/admin/contacts',
+    icon: MessageSquare,
+    color: 'blue',
+  },
+
   {
     label: 'SETTINGS',
     path: '/admin/settings',

@@ -23,6 +23,15 @@ import {
 
 import styles from './Account.module.css';
 
+// API server URL for relative product images
+const API_URL = String(import.meta.env.VITE_API_URL || '')
+  .trim()
+  .replace(/\/+$/, '');
+
+const API_ORIGIN = API_URL
+  .replace(/\/api$/i, '');
+
+// Format Date
 function formatDate(date) {
   if (!date) return 'Date unavailable';
 
@@ -39,12 +48,14 @@ function formatDate(date) {
   });
 }
 
+// Format Amount
 function formatAmount(amount) {
   return Number(amount || 0).toLocaleString('en-IN', {
     maximumFractionDigits: 2,
   });
 }
 
+// Order Status
 function getStatus(order) {
   return String(order.orderStatus || 'placed').toLowerCase();
 }
@@ -53,6 +64,7 @@ function getStatusLabel(status) {
   return status.replace(/[-_]/g, ' ');
 }
 
+// Customer Initials
 function getInitials(name) {
   return String(name || 'Customer')
     .trim()
@@ -62,6 +74,52 @@ function getInitials(name) {
     .join('');
 }
 
+// Get Product Image
+function getOrderProductImage(item) {
+  const product = item.product || item.productId || {};
+
+  const images = [
+    item.image,
+    item.imageUrl,
+    item.thumbnail,
+    item.productImage,
+    item.img,
+    item.images?.[0],
+    item.productImages?.[0],
+    product.image,
+    product.imageUrl,
+    product.thumbnail,
+    product.productImage,
+    product.images?.[0],
+  ];
+
+  const image = images.find(
+    (value) => typeof value === 'string' && value.trim()
+  );
+
+  if (!image) return '';
+
+  const imageUrl = image.trim();
+
+  // Already a complete URL
+  if (
+    imageUrl.startsWith('http://') ||
+    imageUrl.startsWith('https://') ||
+    imageUrl.startsWith('data:') ||
+    imageUrl.startsWith('blob:')
+  ) {
+    return imageUrl;
+  }
+
+  // Resolve relative backend image path
+  if (API_ORIGIN) {
+    return `${API_ORIGIN}/${imageUrl.replace(/^\/+/, '')}`;
+  }
+
+  return imageUrl;
+}
+
+// Account Component
 export default function Account() {
   const navigate = useNavigate();
 
@@ -71,6 +129,7 @@ export default function Account() {
   const [error, setError] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
 
+  // Load Account Data
   useEffect(() => {
     let ignore = false;
 
@@ -83,6 +142,10 @@ export default function Account() {
           api('/auth/me'),
           api('/orders/my'),
         ]);
+       console.log(
+  'COMPLETE ORDER DATA:',
+  JSON.stringify(orderData, null, 2)
+);
 
         if (ignore) return;
 
@@ -104,7 +167,6 @@ export default function Account() {
       } catch (err) {
         if (ignore) return;
 
-        // Invalid or expired session
         if (
           err.status === 401 ||
           err.statusCode === 401
@@ -138,33 +200,30 @@ export default function Account() {
     };
   }, [navigate]);
 
+  // Logout
   function handleLogout() {
     try {
       setLoggingOut(true);
 
-      // Clear saved authentication session
       clearAuthSession();
 
-      // Notify navbar
       window.dispatchEvent(
         new CustomEvent('auth-changed', {
           detail: { authenticated: false },
         })
       );
 
-      // Clear customer information
       setUser(null);
       setOrders([]);
 
-      // Redirect to login
       navigate('/login', { replace: true });
-
     } catch (err) {
       setError(err.message || 'Unable to logout.');
       setLoggingOut(false);
     }
   }
 
+  // Loading Screen
   if (loading) {
     return (
       <main className={styles.status}>
@@ -179,6 +238,7 @@ export default function Account() {
     );
   }
 
+  // Account Error
   if (error && !user) {
     return (
       <main className={styles.status}>
@@ -201,6 +261,7 @@ export default function Account() {
     );
   }
 
+  // Guest Screen
   if (!user) {
     return (
       <main className={styles.status}>
@@ -239,6 +300,7 @@ export default function Account() {
   const customerPhone =
     user.phone || user.mobile || 'Not available';
 
+  // Total Pieces
   const totalPieces = orders.reduce((total, order) => {
     return (
       total +
@@ -249,6 +311,7 @@ export default function Account() {
     );
   }, 0);
 
+  // Delivered Orders
   const deliveredOrders = orders.filter(
     (order) => getStatus(order) === 'delivered'
   ).length;
@@ -257,6 +320,7 @@ export default function Account() {
     <main className={styles.page}>
       <div className={styles.container}>
 
+        {/* TOP NAVIGATION */}
         <div className={styles.topNavigation}>
           <Link to="/" className={styles.backLink}>
             <ArrowLeft size={16} />
@@ -268,10 +332,9 @@ export default function Account() {
           </span>
         </div>
 
+        {/* HEADER */}
         <header className={styles.header}>
           <div>
-            
-
             <h1>
               My <span>Account.</span>
             </h1>
@@ -390,6 +453,7 @@ export default function Account() {
           {/* MAIN CONTENT */}
           <section className={styles.mainContent}>
 
+            {/* STATS */}
             <div className={styles.statsGrid}>
 
               <div className={styles.statCard}>
@@ -454,6 +518,7 @@ export default function Account() {
                 </p>
               )}
 
+              {/* EMPTY ORDERS */}
               {orders.length === 0 ? (
                 <div className={styles.emptyOrders}>
 
@@ -473,21 +538,28 @@ export default function Account() {
                     next favourite outfit.
                   </p>
 
-                  <Link to="/shop" className={styles.shopButton}>
+                  <Link
+                    to="/shop"
+                    className={styles.shopButton}
+                  >
                     Start Shopping
                     <ArrowUpRight size={17} />
                   </Link>
 
                 </div>
               ) : (
+
+                /* ORDERS LIST */
                 <div className={styles.ordersList}>
 
                   {orders.map((order, index) => {
                     const status = getStatus(order);
 
-                    const totalQuantity = (
-                      order.items || []
-                    ).reduce(
+                    const items = Array.isArray(order.items)
+                      ? order.items
+                      : [];
+
+                    const totalQuantity = items.reduce(
                       (total, item) =>
                         total + Number(item.qty || 0),
                       0
@@ -502,6 +574,7 @@ export default function Account() {
                         key={order._id || index}
                       >
 
+                        {/* ORDER TOP */}
                         <div className={styles.orderTop}>
 
                           <div className={styles.orderNumber}>
@@ -513,11 +586,13 @@ export default function Account() {
                           </div>
 
                           <span
-                            className={`${styles.orderStatus} ${
-                              styles[
-                                `status_${status.replace(/[^a-z0-9_-]/g, '')}`
+                            className={`${styles.orderStatus} ${styles[
+                              `status_${status.replace(
+                                /[^a-z0-9_-]/g,
+                                ''
+                              )}`
                               ] || ''
-                            }`}
+                              }`}
                           >
                             <span className={styles.statusDot} />
                             {getStatusLabel(status)}
@@ -525,6 +600,7 @@ export default function Account() {
 
                         </div>
 
+                        {/* ORDER META */}
                         <div className={styles.orderMeta}>
                           <span>
                             <CalendarDays size={15} />
@@ -537,42 +613,109 @@ export default function Account() {
                           </span>
                         </div>
 
+                        {/* ORDER PRODUCTS WITH IMAGES */}
                         <div className={styles.orderProducts}>
-                          {(order.items || []).map(
-                            (item, itemIndex) => (
+
+                          {items.map((item, itemIndex) => {
+                            const productImage =
+                              getOrderProductImage(item);
+
+                            return (
                               <div
                                 className={styles.orderProduct}
                                 key={`${order._id}-${itemIndex}`}
                               >
+
                                 <div className={styles.productInfo}>
-                                  <div className={styles.productIcon}>
-                                    <ShoppingBag size={17} />
+
+                                  {/* PRODUCT IMAGE */}
+                                  <div className={styles.productImage}>
+                                    {productImage ? (
+                                      <img
+                                        src={productImage}
+                                        alt={
+                                          item.name ||
+                                          item.title ||
+                                          'Ordered Product'
+                                        }
+                                        loading="lazy"
+                                        onError={(event) => {
+                                          event.currentTarget.style.display =
+                                            'none';
+
+                                          const fallback =
+                                            event.currentTarget
+                                              .nextElementSibling;
+
+                                          if (fallback) {
+                                            fallback.style.display = 'flex';
+                                          }
+                                        }}
+                                      />
+                                    ) : null}
+
+                                    {/* FALLBACK */}
+                                    <div
+                                      className={
+                                        styles.productImageFallback
+                                      }
+                                      style={{
+                                        display: productImage
+                                          ? 'none'
+                                          : 'flex',
+                                      }}
+                                    >
+                                      <ShoppingBag size={22} />
+                                    </div>
                                   </div>
 
-                                  <div>
+                                  {/* PRODUCT DETAILS */}
+                                  <div className={styles.productDetails}>
                                     <strong>
-                                      {item.name || item.title || 'Product'}
+                                      {item.name ||
+                                        item.title ||
+                                        item.product?.name ||
+                                        'Product'}
                                     </strong>
 
                                     <small>
-                                      {item.colorName || item.color || 'Standard'}
-                                      {item.size ? ` · Size ${item.size}` : ''}
+                                      {item.colorName ||
+                                        item.color ||
+                                        'Standard'}
+
+                                      {item.size
+                                        ? ` · Size ${item.size}`
+                                        : ''}
                                     </small>
+
+                                    {item.price !== undefined && (
+                                      <small>
+                                        ₹{formatAmount(item.price)}
+                                      </small>
+                                    )}
                                   </div>
+
                                 </div>
 
-                                <span className={styles.productQuantity}>
+                                {/* QUANTITY */}
+                                <span
+                                  className={styles.productQuantity}
+                                >
                                   × {item.qty || 0}
                                 </span>
+
                               </div>
-                            )
-                          )}
+                            );
+                          })}
+
                         </div>
 
+                        {/* ORDER BOTTOM */}
                         <div className={styles.orderBottom}>
 
                           <div>
                             <span>Payment Status</span>
+
                             <strong>
                               {order.paymentStatus || 'Pending'}
                             </strong>
@@ -580,6 +723,7 @@ export default function Account() {
 
                           <div>
                             <span>GST</span>
+
                             <strong>
                               ₹{formatAmount(order.gstAmount)}
                             </strong>
@@ -587,6 +731,7 @@ export default function Account() {
 
                           <div className={styles.totalAmount}>
                             <span>Total Amount</span>
+
                             <strong>
                               ₹{formatAmount(order.totalAmount)}
                             </strong>
@@ -594,6 +739,7 @@ export default function Account() {
 
                         </div>
 
+                        {/* ORDER ACTIONS */}
                         <div className={styles.orderActions}>
 
                           {order._id && (
@@ -634,6 +780,7 @@ export default function Account() {
 
         </div>
 
+        {/* FOOTER */}
         <div className={styles.bottomNote}>
           <span>APNA MENS WEAR</span>
           <span>CRAFTED FOR YOUR STYLE.</span>

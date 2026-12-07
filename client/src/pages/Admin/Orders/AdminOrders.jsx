@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { X, Image as ImageIcon } from 'lucide-react';
 
 import { api } from '../../../api/client.js';
 import styles from './AdminOrders.module.css';
+
+const API_URL = String(import.meta.env.VITE_API_URL || '')
+  .trim()
+  .replace(/\/+$/, '');
+
+const API_ORIGIN = API_URL.replace(/\/api$/i, '');
 
 const money = (value) =>
   `₹${Number(value || 0).toLocaleString('en-IN')}`;
@@ -15,11 +21,89 @@ const STATUSES = [
   'cancelled',
 ];
 
-// Sheet band hone ke animation ka time (CSS ke saath same rakhein)
 const SHEET_ANIMATION_MS = 350;
 
 const statusClass = (status) =>
   styles[`status_${String(status || 'pending').toLowerCase()}`] || '';
+
+// Resolve product image URL
+function getImageUrl(image) {
+  if (!image || typeof image !== 'string') return '';
+
+  const value = image.trim();
+
+  if (
+    value.startsWith('http://') ||
+    value.startsWith('https://') ||
+    value.startsWith('data:') ||
+    value.startsWith('blob:')
+  ) {
+    return value;
+  }
+
+  if (API_ORIGIN) {
+    return `${API_ORIGIN}/${value.replace(/^\/+/, '')}`;
+  }
+
+  return value;
+}
+
+// Get order product image
+function getOrderImage(item) {
+  const product = item?.product || {};
+
+  return getImageUrl(
+    item?.image ||
+    item?.imageUrl ||
+    item?.thumbnail ||
+    item?.productImage ||
+    item?.images?.[0] ||
+    product?.image ||
+    product?.primaryImage ||
+    product?.images?.[0]?.url ||
+    ''
+  );
+}
+
+// Product thumbnail component
+function OrderProductImage({ item, count = 1 }) {
+  const image = getOrderImage(item);
+
+  return (
+    <div className={styles.orderProductPreview}>
+      {image ? (
+        <img
+          src={image}
+          alt={item?.name || 'Ordered product'}
+          loading="lazy"
+          onError={(event) => {
+            event.currentTarget.style.display = 'none';
+
+            const fallback =
+              event.currentTarget.nextElementSibling;
+
+            if (fallback) {
+              fallback.style.display = 'flex';
+            }
+          }}
+        />
+      ) : null}
+
+      <div
+        className={styles.orderImageFallback}
+        style={{ display: image ? 'none' : 'flex' }}
+      >
+        <ImageIcon size={20} />
+      </div>
+
+      {count > 1 && (
+        <span className={styles.orderImageCount}>
+          +{count - 1}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export default function AdminOrders() {
   const [orders, setOrders] = useState([]);
@@ -34,6 +118,7 @@ export default function AdminOrders() {
 
   const closeTimer = useRef(null);
 
+  // Load orders
   async function loadOrders() {
     setLoading(true);
     setError('');
@@ -54,40 +139,45 @@ export default function AdminOrders() {
     return () => clearTimeout(closeTimer.current);
   }, []);
 
-  // =====================================
-  // DETAILS SHEET: neeche se upar slide
-  // =====================================
-
+  // Open details sheet
   function openDetails(order) {
     clearTimeout(closeTimer.current);
     setSelected(order);
 
-    // Do frames baad open class lagti hai, taaki slide-up animation chale
     requestAnimationFrame(() => {
       requestAnimationFrame(() => setSheetOpen(true));
     });
   }
 
+  // Close details sheet
   function closeDetails() {
     setSheetOpen(false);
 
     clearTimeout(closeTimer.current);
+
     closeTimer.current = setTimeout(() => {
       setSelected(null);
     }, SHEET_ANIMATION_MS);
   }
 
-  // Escape se band + peeche ka scroll lock
+  // Escape key and background scroll lock
   useEffect(() => {
     if (!selected) return undefined;
 
-    const content = document.getElementById('admin-page-content');
+    const content = document.getElementById(
+      'admin-page-content'
+    );
+
     const previousOverflow = content?.style.overflow;
 
-    if (content) content.style.overflow = 'hidden';
+    if (content) {
+      content.style.overflow = 'hidden';
+    }
 
     const onKeyDown = (event) => {
-      if (event.key === 'Escape') closeDetails();
+      if (event.key === 'Escape') {
+        closeDetails();
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -95,10 +185,13 @@ export default function AdminOrders() {
     return () => {
       window.removeEventListener('keydown', onKeyDown);
 
-      if (content) content.style.overflow = previousOverflow || '';
+      if (content) {
+        content.style.overflow = previousOverflow || '';
+      }
     };
   }, [selected]);
 
+  // Update order status
   async function updateStatus(id, newStatus) {
     try {
       setUpdatingStatus(newStatus);
@@ -117,6 +210,12 @@ export default function AdminOrders() {
         )
       );
 
+      setSelected((previous) =>
+        previous?._id === id
+          ? { ...previous, orderStatus: newStatus }
+          : previous
+      );
+
       closeDetails();
     } catch (err) {
       setError(err.message);
@@ -125,6 +224,7 @@ export default function AdminOrders() {
     }
   }
 
+  // Search and filter
   const filtered = orders.filter((order) => {
     const customer =
       order.user?.name ||
@@ -157,6 +257,7 @@ export default function AdminOrders() {
 
   return (
     <main className={styles.page}>
+      {/* HEADER */}
       <div className={styles.heading}>
         <div>
           <h2>Orders Management</h2>
@@ -172,6 +273,7 @@ export default function AdminOrders() {
         </button>
       </div>
 
+      {/* STATS */}
       <div className={styles.stats}>
         <div className={styles.stat}>
           <span>Total Orders</span>
@@ -182,7 +284,7 @@ export default function AdminOrders() {
           <span>Pending Orders</span>
           <strong>
             {orders.filter(
-              (o) => o.orderStatus === 'pending'
+              (order) => order.orderStatus === 'pending'
             ).length}
           </strong>
         </div>
@@ -191,7 +293,7 @@ export default function AdminOrders() {
           <span>Delivered</span>
           <strong>
             {orders.filter(
-              (o) => o.orderStatus === 'delivered'
+              (order) => order.orderStatus === 'delivered'
             ).length}
           </strong>
         </div>
@@ -202,19 +304,20 @@ export default function AdminOrders() {
         </div>
       </div>
 
+      {/* ORDERS TABLE */}
       <section className={styles.panel}>
         <div className={styles.toolbar}>
           <input
             className={styles.input}
             placeholder="Search order or customer..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(event) => setSearch(event.target.value)}
           />
 
           <select
             className={styles.select}
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(event) => setStatus(event.target.value)}
           >
             <option value="all">All Status</option>
 
@@ -227,19 +330,25 @@ export default function AdminOrders() {
         </div>
 
         {error && (
-          <div className={styles.error}>{error}</div>
+          <div className={styles.error}>
+            {error}
+          </div>
         )}
 
         {loading ? (
-          <div className={styles.empty}>Loading orders...</div>
+          <div className={styles.empty}>
+            Loading orders...
+          </div>
         ) : filtered.length === 0 ? (
-          <div className={styles.empty}>No orders found.</div>
+          <div className={styles.empty}>
+            No orders found.
+          </div>
         ) : (
           <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th>Order ID</th>
+                  <th>Product</th>
                   <th>Customer</th>
                   <th>Phone</th>
                   <th>Items</th>
@@ -251,65 +360,86 @@ export default function AdminOrders() {
               </thead>
 
               <tbody>
-                {filtered.map((order) => (
-                  <tr key={order._id}>
-                    <td>
-                      {order.challanNo || order._id.slice(-8)}
-                    </td>
+                {filtered.map((order) => {
+                  const firstItem = order.items?.[0];
 
-                    <td>
-                      {order.user?.name ||
-                        order.shippingAddress?.fullName ||
-                        'Customer'}
-                    </td>
+                  return (
+                    <tr key={order._id}>
+                      {/* PRODUCT IMAGE INSTEAD OF ORDER ID */}
+                      <td>
+                        {firstItem ? (
+                          <div className={styles.productCell}>
+                            <OrderProductImage
+                              item={firstItem}
+                              count={order.items?.length || 1}
+                            />
 
-                    <td>
-                      {order.shippingAddress?.phone ||
-                        order.user?.phone ||
-                        '-'}
-                    </td>
+                            <span>
+                              {firstItem.name || 'Product'}
+                            </span>
+                          </div>
+                        ) : (
+                          <span>-</span>
+                        )}
+                      </td>
 
-                    <td>{order.items?.length || 0}</td>
+                      <td>
+                        {order.user?.name ||
+                          order.shippingAddress?.fullName ||
+                          'Customer'}
+                      </td>
 
-                    <td>{money(order.totalAmount)}</td>
+                      <td>
+                        {order.shippingAddress?.phone ||
+                          order.user?.phone ||
+                          '-'}
+                      </td>
 
-                    <td>
-                      <span className={styles.badge}>
-                        {order.paymentStatus ||
-                          order.paymentMethod ||
-                          'Pending'}
-                      </span>
-                    </td>
+                      <td>
+                        {order.items?.length || 0}
+                      </td>
 
-                    <td>
-                      <span
-                        className={`${styles.badge} ${statusClass(
-                          order.orderStatus
-                        )}`}
-                      >
-                        {order.orderStatus || 'pending'}
-                      </span>
-                    </td>
+                      <td>
+                        {money(order.totalAmount)}
+                      </td>
 
-                    <td>
-                      <button
-                        type="button"
-                        className={styles.secondaryButton}
-                        onClick={() => openDetails(order)}
-                      >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      <td>
+                        <span className={styles.badge}>
+                          {order.paymentStatus ||
+                            order.paymentMethod ||
+                            'Pending'}
+                        </span>
+                      </td>
+
+                      <td>
+                        <span
+                          className={`${styles.badge} ${statusClass(
+                            order.orderStatus
+                          )}`}
+                        >
+                          {order.orderStatus || 'pending'}
+                        </span>
+                      </td>
+
+                      <td>
+                        <button
+                          type="button"
+                          className={styles.secondaryButton}
+                          onClick={() => openDetails(order)}
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </section>
 
-      {/* ORDER DETAILS: neeche se 70% screen ki sheet */}
-
+      {/* ORDER DETAILS SHEET */}
       {selected && (
         <div
           className={`${styles.sheetRoot} ${
@@ -333,7 +463,9 @@ export default function AdminOrders() {
 
             <header className={styles.sheetHeader}>
               <div>
-                <h2 id="order-sheet-title">Order Details</h2>
+                <h2 id="order-sheet-title">
+                  Order Details
+                </h2>
 
                 <p>
                   Order: {selected.challanNo || selected._id}
@@ -351,6 +483,7 @@ export default function AdminOrders() {
             </header>
 
             <div className={styles.sheetBody}>
+              {/* CUSTOMER INFORMATION */}
               <div className={styles.infoGrid}>
                 <div className={styles.infoItem}>
                   <span>Customer</span>
@@ -374,7 +507,9 @@ export default function AdminOrders() {
 
                 <div className={styles.infoItem}>
                   <span>Total</span>
-                  <strong>{money(selected.totalAmount)}</strong>
+                  <strong>
+                    {money(selected.totalAmount)}
+                  </strong>
                 </div>
 
                 <div className={styles.infoItem}>
@@ -398,12 +533,15 @@ export default function AdminOrders() {
 
                   <strong>
                     {selected.shippingAddress?.line1 || '-'}
+
                     {selected.shippingAddress?.city
                       ? `, ${selected.shippingAddress.city}`
                       : ''}
+
                     {selected.shippingAddress?.state
                       ? `, ${selected.shippingAddress.state}`
                       : ''}
+
                     {selected.shippingAddress?.pincode
                       ? ` - ${selected.shippingAddress.pincode}`
                       : ''}
@@ -411,11 +549,12 @@ export default function AdminOrders() {
                 </div>
               </div>
 
+              {/* ORDERED PRODUCTS WITH IMAGES */}
               {Array.isArray(selected.items) &&
                 selected.items.length > 0 && (
                   <>
                     <h3 className={styles.sheetSubheading}>
-                      Items ({selected.items.length})
+                      Ordered Products ({selected.items.length})
                     </h3>
 
                     <div className={styles.itemList}>
@@ -424,24 +563,31 @@ export default function AdminOrders() {
                           className={styles.itemRow}
                           key={`${selected._id}-${index}`}
                         >
-                          <div>
-                            <strong>
-                              {item.name || item.title || 'Product'}
-                            </strong>
+                          <div className={styles.detailProduct}>
+                            <OrderProductImage item={item} />
 
-                            <small>
-                              {item.colorName || item.color || 'Standard'}
-                              {item.size ? ` · Size ${item.size}` : ''}
-                            </small>
+                            <div>
+                              <strong>
+                                {item.name || item.title || 'Product'}
+                              </strong>
+
+                              <small>
+                                {item.colorName || item.color || 'Standard'}
+                                {item.size ? ` · Size ${item.size}` : ''}
+                              </small>
+                            </div>
                           </div>
 
-                          <span>× {item.qty || 0}</span>
+                          <span>
+                            × {item.qty || 0}
+                          </span>
                         </div>
                       ))}
                     </div>
                   </>
                 )}
 
+              {/* UPDATE STATUS */}
               <h3 className={styles.sheetSubheading}>
                 Update Order Status
               </h3>
@@ -457,11 +603,16 @@ export default function AdminOrders() {
                         : styles.statusButton
                     }
                     disabled={
-                      selectedStatus === item || Boolean(updatingStatus)
+                      selectedStatus === item ||
+                      Boolean(updatingStatus)
                     }
-                    onClick={() => updateStatus(selected._id, item)}
+                    onClick={() =>
+                      updateStatus(selected._id, item)
+                    }
                   >
-                    {updatingStatus === item ? 'Updating...' : item}
+                    {updatingStatus === item
+                      ? 'Updating...'
+                      : item}
                   </button>
                 ))}
               </div>

@@ -1,0 +1,162 @@
+.page {
+  min-height: 100vh;
+  background: #f8f9f8;
+  padding: 55px 20px 80px;
+  color: #252b27;
+}
+
+.container {
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.hero {
+  background: #173d30;
+  color: #fff;
+  padding: 65px 45px;
+  border-radius: 16px;
+  margin-bottom: 35px;
+}
+
+.label {
+  color: #d7c49b;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+.hero h1 {
+  font-size: clamp(32px, 5vw, 50px);
+  margin: 15px 0;
+  font-weight: 800;
+}
+
+.hero p {
+  color: #e2eae5;
+  line-height: 1.7;
+  font-size: 15px;
+}
+
+.updated {
+  display: inline-block;
+  margin-top: 15px;
+  font-size: 12px;
+  color: #d7c49b;
+}
+
+.content {
+  background: #fff;
+  border: 1px solid #e9ece9;
+  border-radius: 14px;
+  padding: 40px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.035);
+}
+
+.notice {
+  background: #fff8f0;
+  border: 1px solid #ead7bd;
+  border-left: 5px solid #a56b27;
+  border-radius: 10px;
+  padding: 25px;
+  margin-bottom: 35px;
+}
+
+.notice h2 {
+  color: #9b6021;
+  font-size: 19px;
+  font-weight: 800;
+  margin: 0 0 12px;
+}
+
+.notice p {
+  color: #66533f;
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 0;
+}
+
+.content section {
+  padding-bottom: 27px;
+  margin-bottom: 27px;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.content section:last-of-type {
+  border-bottom: none;
+}
+
+.content h2 {
+  font-size: 19px;
+  font-weight: 750;
+  color: #173d30;
+  margin: 0 0 13px;
+}
+
+.content p,
+.content li {
+  font-size: 14px;
+  line-height: 1.9;
+  color: #626a65;
+}
+
+.content p {
+  margin: 0;
+}
+
+.content ul {
+  padding-left: 22px;
+  margin: 12px 0 0;
+}
+
+.content li {
+  padding-left: 5px;
+}
+
+.content a {
+  display: inline-block;
+  margin-top: 15px;
+  color: #173d30;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.content a:hover {
+  text-decoration: underline;
+}
+
+.footerNote {
+  text-align: center;
+  padding: 25px 10px 5px;
+  color: #173d30;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: 25px 13px 50px;
+  }
+
+  .hero {
+    padding: 40px 23px;
+    border-radius: 12px;
+  }
+
+  .content {
+    padding: 25px 20px;
+  }
+
+  .content h2 {
+    font-size: 17px;
+  }
+
+  .content p,
+  .content li,
+  .notice p {
+    font-size: 13px;
+  }
+
+  .notice {
+    padding: 18px;
+  }
+}

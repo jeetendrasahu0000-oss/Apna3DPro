@@ -1,4 +1,5 @@
 import Order from '../models/Order.js';
+
 import Product, {
   UPPER_BODY_SIZES,
   BOTTOM_BODY_SIZES,
@@ -7,6 +8,10 @@ import Product, {
 import HttpError from '../utils/httpError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import generateChallan from '../utils/generateChallan.js';
+
+// ---------------------------------------------
+// CONSTANTS
+// ---------------------------------------------
 
 const SIZE_KEYS = [
   'S',
@@ -30,10 +35,40 @@ const ADDRESS_FIELDS = [
   'pincode',
 ];
 
+// ---------------------------------------------
+// HELPERS
+// ---------------------------------------------
+
 const gstRateFor = (price) => (price <= 1000 ? 5 : 12);
 
 const round2 = (number) =>
   Math.round(number * 100) / 100;
+
+// ---------------------------------------------
+// PRODUCT IMAGE HELPER
+// ---------------------------------------------
+
+function getProductImage(product, colorSlug = '') {
+  if (!product) return '';
+
+  const color = product.colors?.find(
+    (entry) => entry.slug === colorSlug
+  );
+
+  return (
+    color?.images?.front ||
+    product.primaryImage ||
+    product.images?.find((image) => image.isPrimary)?.url ||
+    product.images?.[0]?.url ||
+    color?.images?.back ||
+    color?.images?.side ||
+    ''
+  );
+}
+
+// ---------------------------------------------
+// GENERATE CHALLAN NUMBER
+// ---------------------------------------------
 
 async function nextChallanNo() {
   const year = new Date().getFullYear();
@@ -45,7 +80,11 @@ async function nextChallanNo() {
   return `KS/${year}/${String(count + 1).padStart(5, '0')}`;
 }
 
+// ---------------------------------------------
 // POST /api/orders
+// CREATE ORDER
+// ---------------------------------------------
+
 export const createOrder = asyncHandler(async (req, res) => {
   const {
     items,
@@ -88,6 +127,10 @@ export const createOrder = asyncHandler(async (req, res) => {
 
   const lines = [];
   const productQuantities = new Map();
+
+  // ---------------------------------------------
+  // VALIDATE CART ITEMS
+  // ---------------------------------------------
 
   for (const item of items) {
     if (!item.productId || !item.colorSlug) {
@@ -148,6 +191,10 @@ export const createOrder = asyncHandler(async (req, res) => {
     let upperQty = 0;
     let bottomQty = 0;
 
+    // ---------------------------------------------
+    // SIZE VALIDATION
+    // ---------------------------------------------
+
     for (const key of SIZE_KEYS) {
       const rawValue = item.sizeBreakup?.[key] ?? 0;
       const value = Number(rawValue);
@@ -186,6 +233,10 @@ export const createOrder = asyncHandler(async (req, res) => {
       }
     }
 
+    // ---------------------------------------------
+    // QUANTITY CALCULATION
+    // ---------------------------------------------
+
     let qty;
 
     if (isCordSet) {
@@ -210,8 +261,10 @@ export const createOrder = asyncHandler(async (req, res) => {
       qty = upperQty;
     }
 
-    // Retail sale: minimum order quantity is always one piece.
-    const minimumQty = Math.max(1, Number(product.moq) || 1);
+    const minimumQty = Math.max(
+      1,
+      Number(product.moq) || 1
+    );
 
     if (qty < minimumQty) {
       throw new HttpError(
@@ -220,6 +273,10 @@ export const createOrder = asyncHandler(async (req, res) => {
       );
     }
 
+    // ---------------------------------------------
+    // PRODUCT QUANTITY TRACKING
+    // ---------------------------------------------
+
     const productKey = String(product._id);
 
     productQuantities.set(
@@ -227,12 +284,28 @@ export const createOrder = asyncHandler(async (req, res) => {
       (productQuantities.get(productKey) || 0) + qty
     );
 
+    // ---------------------------------------------
+    // PRODUCT IMAGE
+    // ---------------------------------------------
+
+    const productImage = getProductImage(
+      product,
+      color.slug
+    );
+
+    // ---------------------------------------------
+    // ORDER ITEM
+    // ---------------------------------------------
+
     lines.push({
       product: product._id,
       name: product.name,
       colorName: color.name,
       colorSlug: color.slug,
-      image: color.images?.front || '',
+
+      // Save actual product image
+      image: productImage,
+
       sizeBreakup,
       qty,
       price: product.pricePerPiece,
@@ -240,7 +313,10 @@ export const createOrder = asyncHandler(async (req, res) => {
     });
   }
 
-  // Check available stock.
+  // ---------------------------------------------
+  // CHECK AVAILABLE STOCK
+  // ---------------------------------------------
+
   for (const [productId, requestedQty] of productQuantities) {
     const product = await Product.findById(productId).select(
       'name stock'
@@ -273,6 +349,10 @@ export const createOrder = asyncHandler(async (req, res) => {
     }
   }
 
+  // ---------------------------------------------
+  // CALCULATE TOTALS
+  // ---------------------------------------------
+
   const subtotal = round2(
     lines.reduce(
       (sum, line) => sum + line.qty * line.price,
@@ -288,7 +368,13 @@ export const createOrder = asyncHandler(async (req, res) => {
     )
   );
 
-  const totalAmount = round2(subtotal + gstAmount);
+  const totalAmount = round2(
+    subtotal + gstAmount
+  );
+
+  // ---------------------------------------------
+  // CREATE ORDER
+  // ---------------------------------------------
 
   const order = await Order.create({
     user: req.user._id,
@@ -313,17 +399,96 @@ export const createOrder = asyncHandler(async (req, res) => {
     challanNo: await nextChallanNo(),
   });
 
-  res.status(201).json({ order });
+  res.status(201).json({
+    success: true,
+    order,
+  });
 });
 
+// ---------------------------------------------
 // GET /api/orders/my
+// CUSTOMER ORDERS WITH PRODUCT IMAGES
+// ---------------------------------------------
+
 export const getMyOrders = asyncHandler(async (req, res) => {
+  // Fetch customer orders
   const orders = await Order.find({
     user: req.user._id,
   }).sort({ createdAt: -1 });
 
-  res.json({ orders });
+  // ---------------------------------------------
+  // COLLECT PRODUCT IDS
+  // ---------------------------------------------
+
+  const productIds = [
+    ...new Set(
+      orders.flatMap((order) =>
+        order.items
+          .map((item) => item.product?.toString())
+          .filter(Boolean)
+      )
+    ),
+  ];
+
+  // ---------------------------------------------
+  // FETCH PRODUCTS
+  // ---------------------------------------------
+
+  const products = productIds.length
+    ? await Product.find({
+        _id: { $in: productIds },
+      })
+        .select('colors primaryImage images')
+        .lean()
+    : [];
+
+  // ---------------------------------------------
+  // PRODUCT LOOKUP MAP
+  // ---------------------------------------------
+
+  const productMap = new Map(
+    products.map((product) => [
+      String(product._id),
+      product,
+    ])
+  );
+
+  // ---------------------------------------------
+  // ADD PRODUCT IMAGES TO OLD ORDERS
+  // ---------------------------------------------
+
+  const formattedOrders = orders.map((order) => {
+    const orderObject = order.toObject();
+
+    orderObject.items = orderObject.items.map((item) => {
+      const product = productMap.get(
+        String(item.product)
+      );
+
+      // Existing saved image gets priority.
+      // If empty, fetch current product image.
+      const image =
+        item.image ||
+        getProductImage(product, item.colorSlug);
+
+      return {
+        ...item,
+        image,
+      };
+    });
+
+    return orderObject;
+  });
+
+  res.json({
+    success: true,
+    orders: formattedOrders,
+  });
 });
+
+// ---------------------------------------------
+// LOAD OWN ORDER
+// ---------------------------------------------
 
 async function loadOwnOrder(req) {
   const order = await Order.findById(req.params.id).populate(
@@ -345,18 +510,30 @@ async function loadOwnOrder(req) {
   return order;
 }
 
+// ---------------------------------------------
 // GET /api/orders/:id
+// ---------------------------------------------
+
 export const getOrder = asyncHandler(async (req, res) => {
   const order = await loadOwnOrder(req);
-  res.json({ order });
+
+  res.json({
+    order,
+  });
 });
 
+// ---------------------------------------------
 // GET /api/orders/:id/challan
+// ---------------------------------------------
+
 export const downloadChallan = asyncHandler(
   async (req, res) => {
     const order = await loadOwnOrder(req);
 
-    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Type',
+      'application/pdf'
+    );
 
     res.setHeader(
       'Content-Disposition',
@@ -367,7 +544,16 @@ export const downloadChallan = asyncHandler(
   }
 );
 
-// GET /api/orders (admin)
+// ---------------------------------------------
+// GET /api/orders
+// ADMIN ORDERS
+// ---------------------------------------------
+
+// ---------------------------------------------
+// GET /api/orders
+// ADMIN ORDERS WITH PRODUCT IMAGES
+// ---------------------------------------------
+
 export const getAllOrders = asyncHandler(
   async (req, res) => {
     const {
@@ -380,16 +566,23 @@ export const getAllOrders = asyncHandler(
       ? { orderStatus: status }
       : {};
 
-    const pg = Math.max(1, parseInt(page, 10) || 1);
+    const pg = Math.max(
+      1,
+      parseInt(page, 10) || 1
+    );
 
     const lm = Math.min(
       100,
       Math.max(1, parseInt(limit, 10) || 30)
     );
 
+    // Fetch orders and total count
     const [orders, total] = await Promise.all([
       Order.find(filter)
-        .populate('user', 'name email phone businessName')
+        .populate(
+          'user',
+          'name email phone businessName'
+        )
         .sort({ createdAt: -1 })
         .skip((pg - 1) * lm)
         .limit(lm),
@@ -397,8 +590,59 @@ export const getAllOrders = asyncHandler(
       Order.countDocuments(filter),
     ]);
 
+    // Collect all product IDs from orders
+    const productIds = [
+      ...new Set(
+        orders.flatMap((order) =>
+          order.items
+            .map((item) => item.product?.toString())
+            .filter(Boolean)
+        )
+      ),
+    ];
+
+    // Fetch current product images
+    const products = productIds.length
+      ? await Product.find({
+          _id: { $in: productIds },
+        })
+          .select('colors primaryImage images')
+          .lean()
+      : [];
+
+    // Create product lookup map
+    const productMap = new Map(
+      products.map((product) => [
+        String(product._id),
+        product,
+      ])
+    );
+
+    // Add images to order items
+    const formattedOrders = orders.map((order) => {
+      const orderObject = order.toObject();
+
+      orderObject.items = orderObject.items.map((item) => {
+        const product = productMap.get(
+          String(item.product)
+        );
+
+        const image =
+          item.image ||
+          getProductImage(product, item.colorSlug);
+
+        return {
+          ...item,
+          image,
+        };
+      });
+
+      return orderObject;
+    });
+
     res.json({
-      orders,
+      success: true,
+      orders: formattedOrders,
       total,
       page: pg,
       pages: Math.ceil(total / lm),
@@ -406,7 +650,11 @@ export const getAllOrders = asyncHandler(
   }
 );
 
-// PUT /api/orders/:id/status (admin)
+// ---------------------------------------------
+// PUT /api/orders/:id/status
+// ADMIN UPDATE ORDER STATUS
+// ---------------------------------------------
+
 export const updateOrderStatus = asyncHandler(
   async (req, res) => {
     const { orderStatus } = req.body;
@@ -431,9 +679,14 @@ export const updateOrderStatus = asyncHandler(
     );
 
     if (!order) {
-      throw new HttpError(404, 'Order not found');
+      throw new HttpError(
+        404,
+        'Order not found'
+      );
     }
 
-    res.json({ order });
+    res.json({
+      order,
+    });
   }
 );

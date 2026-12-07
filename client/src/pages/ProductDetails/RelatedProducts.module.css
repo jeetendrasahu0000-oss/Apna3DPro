@@ -1,5 +1,5 @@
 /*
-  Palette (same as other home sections)
+  Palette
   ink    #1d2521
   muted  #6b7570
   moss   #2f4a3c
@@ -8,16 +8,24 @@
   sale   #a3382f
 */
 
+/* MAIN CONTAINER */
+
 .relatedContainer {
   width: 100%;
-  margin-top: 56px;
-  padding-bottom: 24px;
+  margin-top: 36px;
+  padding-bottom: 0;
 }
 
 .section {
   width: 100%;
-  margin-bottom: 44px;
+  margin-bottom: 28px;
   font-family: 'DM Sans', sans-serif;
+}
+
+/* LAST SECTION - NO EXTRA BOTTOM SPACE */
+
+.section:last-child {
+  margin-bottom: 0;
 }
 
 /* HEADING */
@@ -27,8 +35,8 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 24px;
-  padding-bottom: 16px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
   border-bottom: 1px solid #dfe3e0;
 }
 
@@ -43,16 +51,16 @@
 }
 
 .heading p {
-  margin: 6px 0 0;
+  margin: 5px 0 0;
   color: #6b7570;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   flex-shrink: 0;
 }
 
@@ -63,15 +71,15 @@
 
 .arrow {
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   place-items: center;
   border: 1px solid #dfe3e0;
   border-radius: 50%;
   background: #fff;
   color: #1d2521;
   cursor: pointer;
-  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition: background 0.2s ease, color 0.2s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -97,7 +105,7 @@
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-  transition: gap 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  transition: gap 0.2s ease;
 }
 
 .viewAllIcon {
@@ -107,40 +115,38 @@
 }
 
 .viewAll:hover {
-  gap: 10px;
+  gap: 9px;
   color: #1d2521;
   border-color: #1d2521;
 }
 
-.viewAll:focus-visible,
-.productCard:focus-visible,
-.arrow:focus-visible {
-  outline: 2px solid #2f4a3c;
-  outline-offset: 3px;
-  border-radius: 6px;
-}
-
-.arrow:focus-visible {
-  border-radius: 50%;
-}
-
-/* TRACK: left <-> right scroll */
+/* TRACK */
 
 .track {
-  --gap: 18px;
+  --gap: 16px;
   --visible: 4;
 
   display: flex;
+  align-items: flex-start;
+
+  width: 100%;
+  height: auto;
+  min-height: 0;
+
   gap: var(--gap);
-  margin: -4px;
-  padding: 4px;
+  margin: 0;
+  padding: 3px 2px 0;
+
   overflow-x: auto;
   overflow-y: hidden;
+
   overscroll-behavior-x: contain;
-  scroll-padding-left: 4px;
+  scroll-padding-left: 2px;
   scroll-snap-type: x mandatory;
+
   scrollbar-width: none;
   list-style: none;
+
   -webkit-overflow-scrolling: touch;
 }
 
@@ -148,17 +154,37 @@
   display: none;
 }
 
+/* SLIDE */
+
 .slide {
-  flex: 0 0 calc((100% - (var(--visible) - 1) * var(--gap)) / var(--visible));
+  flex: 0 0 calc(
+    (100% - (var(--visible) - 1) * var(--gap)) / var(--visible)
+  );
+
   min-width: 0;
+  height: auto;
+  align-self: flex-start;
+
   scroll-snap-align: start;
+}
+
+/* PRODUCT CARD */
+
+.productCardWrapper {
+  position: relative;
+  width: 100%;
+  height: auto;
 }
 
 .productCard {
   display: block;
+  width: 100%;
+  height: auto;
   min-width: 0;
+
   color: inherit;
   text-decoration: none;
+
   -webkit-tap-highlight-color: transparent;
   -webkit-user-drag: none;
 }
@@ -169,9 +195,11 @@
   position: relative;
   width: 100%;
   aspect-ratio: 3 / 4;
+
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 9px;
   background: #e9ecea;
+
   transition: transform 0.2s ease;
 }
 
@@ -179,8 +207,10 @@
   display: block;
   width: 100%;
   height: 100%;
+
   object-fit: cover;
   object-position: center top;
+
   transition: transform 0.5s ease;
   -webkit-user-drag: none;
 }
@@ -189,10 +219,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
+
   width: 100%;
   height: 100%;
+
   background: #2f4a3c;
   color: #fff;
+
   font-family: 'Playfair Display', serif;
   font-size: 14px;
   letter-spacing: 0.04em;
@@ -200,42 +233,51 @@
 
 .discountBadge {
   position: absolute;
-  bottom: 10px;
-  left: 10px;
-  padding: 5px 9px;
+  bottom: 9px;
+  left: 9px;
+
+  padding: 5px 8px;
   border-radius: 999px;
+
   background: #fff;
   color: #a3382f;
+
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
 }
 
-/* INFO */
+/* PRODUCT INFO */
 
 .productInfo {
-  padding: 11px 2px 0;
+  padding: 8px 2px 0;
 }
 
 .meta {
   display: block;
   overflow: hidden;
+
   color: #6b7570;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.35;
+
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .productInfo h3 {
   display: -webkit-box;
-  margin: 3px 0 7px;
+
+  margin: 3px 0 5px;
   overflow: hidden;
+
   color: #1d2521;
   font-size: 14px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
+
   overflow-wrap: anywhere;
+
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -259,7 +301,7 @@
   font-size: 12px;
 }
 
-/* Hover only on devices that really hover */
+/* HOVER */
 
 @media (hover: hover) {
   .productCard:hover .productImage {
@@ -286,7 +328,13 @@
 .skeletonImage,
 .skeletonLine,
 .skeletonShort {
-  background: linear-gradient(100deg, #eef0ee 20%, #f7f8f7 40%, #eef0ee 60%);
+  background: linear-gradient(
+    100deg,
+    #eef0ee 20%,
+    #f7f8f7 40%,
+    #eef0ee 60%
+  );
+
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite linear;
 }
@@ -294,20 +342,20 @@
 .skeletonImage {
   width: 100%;
   aspect-ratio: 3 / 4;
-  border-radius: 10px;
+  border-radius: 9px;
 }
 
 .skeletonShort {
   width: 40%;
   height: 10px;
-  margin: 12px 2px 0;
+  margin: 10px 2px 0;
   border-radius: 5px;
 }
 
 .skeletonLine {
   width: 75%;
   height: 12px;
-  margin: 8px 2px 0;
+  margin: 7px 2px 0;
   border-radius: 6px;
 }
 
@@ -321,38 +369,56 @@
 
 @media (max-width: 900px) {
   .relatedContainer {
-    margin-top: 44px;
+    margin-top: 28px;
+  }
+
+  .section {
+    margin-bottom: 22px;
   }
 
   .track {
-    --gap: 14px;
+    --gap: 13px;
     --visible: 3;
   }
 }
 
-/* MOBILE: swipe, next card thoda dikhta hai */
+/* MOBILE */
 
 @media (max-width: 600px) {
   .relatedContainer {
-    margin-top: 36px;
+    margin-top: 20px;
+    padding-bottom: 0;
   }
 
   .section {
-    margin-bottom: 32px;
+    margin-bottom: 18px;
+  }
+
+  .section:last-child {
+    margin-bottom: 0;
   }
 
   .heading {
-    margin-bottom: 16px;
-    padding-bottom: 12px;
+    align-items: center;
+    gap: 8px;
+
+    margin-bottom: 11px;
+    padding-bottom: 9px;
   }
 
   .heading h2 {
-    font-size: 22px;
+    font-size: 21px;
+    line-height: 1.2;
   }
 
   .heading p {
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: 3px;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+
+  .actions {
+    gap: 0;
   }
 
   .arrows {
@@ -360,64 +426,108 @@
   }
 
   .viewAll {
-    min-height: 36px;
+    min-height: 30px;
     padding-bottom: 0;
     border-bottom: 0;
-    font-size: 12.5px;
+    font-size: 11px;
+  }
+
+  .viewAllIcon {
+    width: 13px;
+    height: 13px;
   }
 
   .track {
     --gap: 10px;
     --visible: 2.25;
+
+    height: auto;
+    min-height: 0;
+
+    align-items: flex-start;
+
+    margin: 0;
+    padding: 2px 1px 0;
+  }
+
+  .slide {
+    height: auto;
+    align-self: flex-start;
+  }
+
+  .productCardWrapper {
+    height: auto;
   }
 
   .imageWrapper {
-    border-radius: 8px;
+    border-radius: 7px;
   }
 
   .discountBadge {
-    bottom: 8px;
-    left: 8px;
-    padding: 4px 7px;
-    font-size: 10px;
+    bottom: 7px;
+    left: 7px;
+    padding: 4px 6px;
+    font-size: 9px;
   }
 
   .productInfo {
-    padding-top: 9px;
+    padding: 6px 1px 0;
   }
 
   .meta {
-    font-size: 11px;
+    font-size: 10px;
+    line-height: 1.3;
   }
 
   .productInfo h3 {
-    margin: 2px 0 5px;
-    font-size: 13px;
-    line-height: 1.35;
+    margin: 2px 0 4px;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .priceRow {
+    gap: 3px 6px;
   }
 
   .priceRow strong {
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .priceRow del {
-    font-size: 11px;
+    font-size: 10px;
+  }
+
+  .skeletonImage {
+    border-radius: 7px;
   }
 }
 
 /* SMALL MOBILE */
 
 @media (max-width: 360px) {
+  .relatedContainer {
+    margin-top: 16px;
+  }
+
+  .section {
+    margin-bottom: 15px;
+  }
+
+  .heading h2 {
+    font-size: 19px;
+  }
+
   .heading p {
-    display: none;
+    font-size: 10px;
   }
 
   .track {
     --gap: 8px;
+    --visible: 2.15;
   }
 
   .productInfo h3 {
-    font-size: 12.5px;
+    font-size: 11.5px;
   }
 }
 
@@ -436,10 +546,4 @@
   .skeletonShort {
     animation: none;
   }
-}
-
-.productCardWrapper {
-  position: relative;
-  width: 100%;
-  height: 100%;
 }

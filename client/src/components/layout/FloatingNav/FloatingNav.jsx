@@ -31,6 +31,36 @@ function getCartCountFromStorage() {
   }
 }
 
+function getProductsFromResponse(result) {
+  if (Array.isArray(result)) return result;
+  if (Array.isArray(result?.products)) return result.products;
+  if (Array.isArray(result?.data?.products)) return result.data.products;
+  if (Array.isArray(result?.data)) return result.data;
+  if (Array.isArray(result?.results)) return result.results;
+
+  return [];
+}
+
+function getProductImage(product) {
+  return (
+    product?.primaryImage ||
+    product?.images?.find((image) => image.isPrimary)?.url ||
+    product?.images?.[0]?.url ||
+    product?.image ||
+    product?.colors?.[0]?.images?.front ||
+    '/placeholder.png'
+  );
+}
+
+function getProductPrice(product) {
+  return (
+    product?.salePrice ??
+    product?.discountPrice ??
+    product?.price ??
+    0
+  );
+}
+
 const Icon = ({ name }) => {
   const common = {
     width: 21,
@@ -108,6 +138,11 @@ export default function FloatingNav({ cartCount = 0 }) {
     getCartCountFromStorage()
   );
 
+  // LIVE SEARCH STATES
+  const [searchResults, setSearchResults] = useState([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState('');
+
   const shopRef = useRef(null);
   const searchButtonRef = useRef(null);
   const searchPanelRef = useRef(null);
@@ -116,10 +151,7 @@ export default function FloatingNav({ cartCount = 0 }) {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // ---------------------------------------------
   // AUTH
-  // ---------------------------------------------
-
   useEffect(() => {
     let mounted = true;
 
@@ -149,10 +181,7 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, []);
 
-  // ---------------------------------------------
   // WISHLIST COUNT
-  // ---------------------------------------------
-
   useEffect(() => {
     const updateWishlistCount = () => {
       setWishlistCount(getWishlistCount());
@@ -165,10 +194,7 @@ export default function FloatingNav({ cartCount = 0 }) {
     return unsubscribe;
   }, []);
 
-  // ---------------------------------------------
   // CART COUNT
-  // ---------------------------------------------
-
   useEffect(() => {
     const updateCartCount = () => {
       setLiveCartCount(getCartCountFromStorage());
@@ -187,25 +213,20 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, []);
 
-  // Parent prop aur localStorage count mein se latest non-zero value.
   const finalCartCount = Math.max(
     Number(cartCount) || 0,
     liveCartCount
   );
 
-  // ---------------------------------------------
   // CLOSE MENUS WHEN PAGE CHANGES
-  // ---------------------------------------------
-
   useEffect(() => {
     setOpen(false);
     setSearchOpen(false);
+    setQuery('');
+    setSearchResults([]);
   }, [location.pathname, location.search]);
 
-  // ---------------------------------------------
   // SHOP MENU OUTSIDE CLICK
-  // ---------------------------------------------
-
   useEffect(() => {
     if (!open) return undefined;
 
@@ -230,10 +251,7 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, [open]);
 
-  // ---------------------------------------------
-  // SEARCH PANEL
-  // ---------------------------------------------
-
+  // SEARCH PANEL OUTSIDE CLICK
   useEffect(() => {
     if (!searchOpen) return undefined;
 
@@ -266,17 +284,78 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, [searchOpen]);
 
-  // ---------------------------------------------
-  // SEARCH ACTIONS
-  // ---------------------------------------------
+  // LIVE PRODUCT SEARCH
+  useEffect(() => {
+    const term = query.trim();
 
+    if (!searchOpen || term.length < 2) {
+      setSearchResults([]);
+      setSearchLoading(false);
+      setSearchError('');
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
+      try {
+        setSearchLoading(true);
+        setSearchError('');
+
+        const result = await api(
+          '/products?page=1&limit=100&sort=newest'
+        );
+
+        if (cancelled) return;
+
+        const products = getProductsFromResponse(result);
+        const words = term.toLowerCase().split(/\s+/).filter(Boolean);
+
+        const filtered = products.filter((product) => {
+          const searchableText = [
+            product.name,
+            product.title,
+            product.description,
+            product.category,
+            product.categoryName,
+            product.subcategory,
+            product.brand,
+            product.slug,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+
+          return words.every((word) => searchableText.includes(word));
+        });
+
+        setSearchResults(filtered.slice(0, 7));
+      } catch (error) {
+        if (!cancelled) {
+          setSearchResults([]);
+          setSearchError(
+            error.message || 'Products load nahi ho paaye.'
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setSearchLoading(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, searchOpen]);
+
+  // SEARCH ACTIONS
   const toggleSearch = () => {
     if (!searchOpen) {
-      const current =
-        new URLSearchParams(location.search).get('search') || '';
-
-      setQuery(current);
       setOpen(false);
+      setQuery('');
+      setSearchResults([]);
     }
 
     setSearchOpen((value) => !value);
@@ -292,11 +371,24 @@ export default function FloatingNav({ cartCount = 0 }) {
 
     const term = query.trim();
 
+    if (!term) {
+      searchInputRef.current?.focus();
+      return;
+    }
+
     setSearchOpen(false);
 
-    navigate(
-      term ? `/shop?search=${encodeURIComponent(term)}` : '/shop'
-    );
+    navigate(`/search?query=${encodeURIComponent(term)}`);
+  };
+
+  const openProduct = (product) => {
+    const slug = product.slug || product._id || product.id;
+
+    if (!slug) return;
+
+    setSearchOpen(false);
+    setQuery('');
+    navigate(`/product/${slug}`);
   };
 
   const accountPath = isLoggedIn ? '/account' : '/login';
@@ -304,10 +396,8 @@ export default function FloatingNav({ cartCount = 0 }) {
   return (
     <>
       {/* TOP NAVIGATION */}
-
       <header className={styles.nav}>
         {/* SHOP MENU */}
-
         <div className={styles.shopWrap} ref={shopRef}>
           <button
             type="button"
@@ -404,7 +494,6 @@ export default function FloatingNav({ cartCount = 0 }) {
         </div>
 
         {/* LOGO */}
-
         <Link
           to="/"
           className={`${styles.pill} ${styles.logo}`}
@@ -418,10 +507,8 @@ export default function FloatingNav({ cartCount = 0 }) {
         </Link>
 
         {/* DESKTOP ICONS */}
-
         <div className={`${styles.pill} ${styles.icons}`}>
           {/* SEARCH */}
-
           <button
             type="button"
             ref={searchButtonRef}
@@ -436,7 +523,6 @@ export default function FloatingNav({ cartCount = 0 }) {
           </button>
 
           {/* WISHLIST */}
-
           <Link
             to="/wishlist"
             className={styles.iconBtn}
@@ -452,7 +538,6 @@ export default function FloatingNav({ cartCount = 0 }) {
           </Link>
 
           {/* ACCOUNT */}
-
           <Link
             to={accountPath}
             className={styles.iconBtn}
@@ -462,7 +547,6 @@ export default function FloatingNav({ cartCount = 0 }) {
           </Link>
 
           {/* CART */}
-
           <Link
             to="/cart"
             className={styles.iconBtn}
@@ -479,8 +563,7 @@ export default function FloatingNav({ cartCount = 0 }) {
         </div>
       </header>
 
-      {/* SEARCH PANEL */}
-
+      {/* LIVE SEARCH PANEL */}
       {searchOpen && (
         <div
           className={styles.searchPanel}
@@ -498,7 +581,7 @@ export default function FloatingNav({ cartCount = 0 }) {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search shirts, hoodies, trousers"
+              placeholder="Search shirts, hoodies, trousers..."
               aria-label="Search products"
               enterKeyHint="search"
               autoComplete="off"
@@ -509,7 +592,76 @@ export default function FloatingNav({ cartCount = 0 }) {
             </button>
           </form>
 
-          {CATEGORIES.length > 0 && (
+          {/* SEARCH RESULTS */}
+          {query.trim().length >= 2 && (
+            <div className={styles.liveResults}>
+              {searchLoading && (
+                <p className={styles.searchMessage}>
+                  Searching products...
+                </p>
+              )}
+
+              {!searchLoading && searchError && (
+                <p className={styles.searchMessage}>
+                  {searchError}
+                </p>
+              )}
+
+              {!searchLoading &&
+                !searchError &&
+                searchResults.length === 0 && (
+                  <p className={styles.searchMessage}>
+                    No products found for "{query}".
+                  </p>
+                )}
+
+              {!searchLoading && searchResults.length > 0 && (
+                <>
+                  <div className={styles.resultHeading}>
+                    Products
+                  </div>
+
+                  {searchResults.map((product) => (
+                    <button
+                      type="button"
+                      key={product._id || product.id}
+                      className={styles.searchResult}
+                      onClick={() => openProduct(product)}
+                    >
+                      <img
+                        src={getProductImage(product)}
+                        alt={product.name || product.title || 'Product'}
+                        onError={(event) => {
+                          event.currentTarget.src = '/placeholder.png';
+                        }}
+                      />
+
+                      <span className={styles.resultInfo}>
+                        <span className={styles.resultName}>
+                          {product.name || product.title}
+                        </span>
+
+                        <span className={styles.resultPrice}>
+                          ₹{Number(getProductPrice(product)).toLocaleString('en-IN')}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    className={styles.viewAllResults}
+                    onClick={submitSearch}
+                  >
+                    View all results for "{query}"
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* CATEGORY SUGGESTIONS */}
+          {query.trim().length < 2 && CATEGORIES.length > 0 && (
             <div className={styles.suggest}>
               <span>Browse by category</span>
 
@@ -530,7 +682,6 @@ export default function FloatingNav({ cartCount = 0 }) {
       )}
 
       {/* MOBILE BOTTOM NAVIGATION */}
-
       <nav className={styles.bottomNav} aria-label="Mobile navigation">
         <NavLink
           to="/"
@@ -554,7 +705,6 @@ export default function FloatingNav({ cartCount = 0 }) {
         </NavLink>
 
         {/* WISHLIST */}
-
         <NavLink
           to="/wishlist"
           className={({ isActive }) =>
@@ -575,7 +725,6 @@ export default function FloatingNav({ cartCount = 0 }) {
         </NavLink>
 
         {/* CART */}
-
         <NavLink
           to="/cart"
           className={({ isActive }) =>
@@ -596,7 +745,6 @@ export default function FloatingNav({ cartCount = 0 }) {
         </NavLink>
 
         {/* ACCOUNT */}
-
         <NavLink
           to={accountPath}
           className={({ isActive }) =>

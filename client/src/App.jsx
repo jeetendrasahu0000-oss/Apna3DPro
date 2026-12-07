@@ -18,6 +18,9 @@ import ProductDetails from './pages/ProductDetails/ProductDetails.jsx';
 import Cart from './pages/Cart/Cart.jsx';
 import Checkout from './pages/Checkout/Checkout.jsx';
 import Account from './pages/Account/Account.jsx';
+import Wishlist from './pages/Wishlist/Wishlist.jsx';
+import Contact from './pages/Contact/Contact.jsx';
+import SearchResults from './pages/SearchResults/SearchResults.jsx';
 
 // AUTH PAGES
 import Login from './pages/Auth/Login.jsx';
@@ -28,16 +31,19 @@ import AdminLogin from './pages/Auth/AdminLogin.jsx';
 import AdminDashboard from './pages/Admin/AdminDashboard.jsx';
 import AdminProducts from './pages/Admin/Products/AdminProducts.jsx';
 import AddProduct from './pages/Admin/AddProduct.jsx';
-
 import CategoryManager from './pages/Admin/Categories/CategoryManager.jsx';
 import SubcategoryManager from './pages/Admin/Subcategories/SubcategoryManager.jsx';
-
 import AdminOrders from './pages/Admin/Orders/AdminOrders.jsx';
 import AdminCustomers from './pages/Admin/Customers/AdminCustomers.jsx';
 import AdminSettings from './pages/Admin/Settings/AdminSettings.jsx';
-
 import BannerManager from './pages/Admin/Banners/BannerManager.jsx';
-import Wishlist from './pages/Wishlist/Wishlist.jsx';
+import AdminContacts from './pages/Admin/Contacts/AdminContacts.jsx';
+
+// POLICY PAGES
+import PrivacyPolicy from './pages/PrivacyPolicy.jsx';
+import TermsConditions from './pages/TermsConditions.jsx';
+import ReturnPolicy from './pages/ReturnPolicy.jsx';
+import ShippingPolicy from './pages/ShippingPolicy.jsx';
 
 // CUSTOMER AUTH
 function CustomerOnly({ children }) {
@@ -72,11 +78,17 @@ export default function App() {
       <Routes>
 
         {/* CUSTOMER WEBSITE */}
-
         <Route element={<CustomerLayout />}>
+
           <Route path="/" element={<Home />} />
 
           <Route path="/shop" element={<Shop />} />
+
+          {/* SEARCH RESULTS */}
+          <Route
+            path="/search"
+            element={<SearchResults />}
+          />
 
           <Route
             path="/product/:slug"
@@ -95,7 +107,10 @@ export default function App() {
               </CustomerOnly>
             }
           />
-          <Route path="/wishlist" element={<Wishlist/>} />
+
+          <Route path="/wishlist" element={<Wishlist />} />
+
+          <Route path="/contact" element={<Contact />} />
 
           <Route
             path="/login"
@@ -114,10 +129,31 @@ export default function App() {
               </GuestOnly>
             }
           />
+
+          {/* POLICY PAGES */}
+          <Route
+            path="/privacy-policy"
+            element={<PrivacyPolicy />}
+          />
+
+          <Route
+            path="/terms-and-conditions"
+            element={<TermsConditions />}
+          />
+
+          <Route
+            path="/return-policy"
+            element={<ReturnPolicy />}
+          />
+
+          <Route
+            path="/shipping-policy"
+            element={<ShippingPolicy />}
+          />
+
         </Route>
 
         {/* ADMIN LOGIN */}
-
         <Route
           path="/admin/login"
           element={
@@ -127,12 +163,12 @@ export default function App() {
           }
         />
 
-        {/* ADMIN DASHBOARD LAYOUT */}
-
+        {/* ADMIN DASHBOARD */}
         <Route
           path="/admin"
           element={<AdminLayout />}
         >
+
           <Route
             index
             element={<AdminDashboard />}
@@ -143,8 +179,13 @@ export default function App() {
             element={<Navigate to="/admin" replace />}
           />
 
-          {/* PRODUCTS */}
+          {/* ADMIN CONTACTS */}
+          <Route
+            path="contacts"
+            element={<AdminContacts />}
+          />
 
+          {/* PRODUCTS */}
           <Route
             path="products"
             element={<AdminProducts />}
@@ -161,21 +202,18 @@ export default function App() {
           />
 
           {/* ORDERS */}
-
           <Route
             path="orders"
             element={<AdminOrders />}
           />
 
           {/* CUSTOMERS */}
-
           <Route
             path="customers"
             element={<AdminCustomers />}
           />
 
           {/* CATEGORIES */}
-
           <Route
             path="categories"
             element={<CategoryManager />}
@@ -187,22 +225,20 @@ export default function App() {
           />
 
           {/* BANNERS */}
-
           <Route
             path="banners"
             element={<BannerManager />}
           />
 
           {/* SETTINGS */}
-
           <Route
             path="settings"
             element={<AdminSettings />}
           />
+
         </Route>
 
         {/* NOT FOUND */}
-
         <Route
           path="*"
           element={<Navigate to="/" replace />}
