@@ -1,279 +1,472 @@
+/* Theme tokens come from index.css: --ink, --pink, --paper.
+   Fallbacks are included so this file also works on its own. */
 
 .page {
+  --l-ink: var(--ink, #111111);
+  --l-pink: var(--pink, #f0b6c4);
+  --l-paper: var(--paper, #ffffff);
+  --l-pink-soft: color-mix(in srgb, var(--l-pink) 22%, var(--l-paper));
+  --l-line: color-mix(in srgb, var(--l-ink) 14%, var(--l-paper));
+  --l-muted: color-mix(in srgb, var(--l-ink) 62%, var(--l-paper));
+
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 35px 16px;
-  background:
-    radial-gradient(circle at top left, #29251c 0, transparent 35%),
-    linear-gradient(135deg, #090909, #171717 55%, #090909);
-  font-family: Arial, sans-serif;
+  padding: 40px 20px;
+  background: var(--l-pink-soft);
+  color: var(--l-ink);
+  font-family: 'Poppins', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 .card {
   width: 100%;
-  max-width: 440px;
-  padding: 42px 36px;
-  background: #fff;
-  border-radius: 14px;
-  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.45);
+  max-width: 1000px;
+  min-height: 620px;
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--l-paper);
+  box-shadow: 0 30px 80px rgba(17, 17, 17, 0.14);
 }
 
-.brand {
-  display: block;
-  text-align: center;
-  color: #171717;
-  font-size: 23px;
-  font-weight: 900;
-  letter-spacing: 2px;
-  text-decoration: none;
-  margin-bottom: 32px;
-}
+/* ---------- BRAND PANEL ---------- */
 
-.brand span {
-  color: #b58b38;
-}
-
-.card h1 {
-  margin: 0;
-  text-align: center;
-  color: #171717;
-  font-size: 29px;
-  font-weight: 800;
-}
-
-.subtitle {
-  text-align: center;
-  color: #777;
-  font-size: 14px;
-  margin: 10px 0 27px;
-}
-
-.tabs {
+.brandPanel {
+  position: relative;
   display: flex;
-  gap: 5px;
-  padding: 5px;
-  background: #f1f1f1;
-  border-radius: 8px;
-  margin-bottom: 24px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 64px 44px 36px;
+  background: var(--l-pink);
+  color: var(--l-ink);
+  overflow: hidden;
 }
 
-.tabs button {
-  flex: 1;
-  border: 0;
-  padding: 12px 8px;
-  border-radius: 6px;
-  color: #666;
-  background: transparent;
-  font-weight: 700;
-  cursor: pointer;
-  transition: 0.2s;
+/* the steel rod from the homepage hero */
+.rod {
+  position: absolute;
+  top: 28px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--l-ink);
 }
 
-.tabs button.active {
-  color: #fff;
-  background: #171717;
+.rod span {
+  position: absolute;
+  top: 3px;
+  width: 2px;
+  height: 14px;
+  background: var(--l-ink);
 }
 
-.card label {
+.rod span:nth-child(1) { left: 18%; }
+.rod span:nth-child(2) { left: 50%; }
+.rod span:nth-child(3) { left: 82%; }
+
+.logoLink {
+  display: inline-flex;
+  width: fit-content;
+}
+
+.logo {
   display: block;
-  margin: 17px 0 8px;
-  color: #292929;
+  width: 140px;
+  max-height: 84px;
+  object-fit: contain;
+}
+
+.brandContent h2 {
+  margin: 0;
+  font-size: clamp(36px, 4.4vw, 54px);
+  line-height: 1.06;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.brandContent p {
+  max-width: 300px;
+  margin: 20px 0 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: color-mix(in srgb, var(--l-ink) 80%, var(--l-pink));
+}
+
+.brandFooter {
+  margin: 0;
   font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- FORM PANEL ---------- */
+
+.formPanel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 56px 60px 40px;
+  background: var(--l-paper);
+}
+
+.mobileLogoLink {
+  display: none;
+}
+
+.formHeader {
+  margin-bottom: 28px;
+}
+
+.formHeader h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.formHeader p {
+  margin: 10px 0 0;
+  max-width: 340px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--l-muted);
+}
+
+/* ---------- ALERTS ---------- */
+
+.error,
+.success {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.error {
+  color: #9b1c2e;
+  background: #fdecef;
+  border: 1px solid #f6c3cc;
+}
+
+.success {
+  color: #15603a;
+  background: #eaf8f0;
+  border: 1px solid #bfe6cf;
+}
+
+.messageIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
   font-weight: 700;
 }
 
-.input,
-.phoneInput input {
-  width: 100%;
-  height: 48px;
-  border: 1px solid #dedede;
-  border-radius: 7px;
-  padding: 0 13px;
-  outline: none;
-  color: #222;
-  background: #fff;
-  font-size: 14px;
-  transition: border 0.2s;
-}
+/* ---------- INPUTS ---------- */
 
-.input:focus,
-.phoneInput input:focus {
-  border-color: #b58b38;
+.label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .phoneInput {
   display: flex;
   align-items: center;
-  height: 48px;
-  border: 1px solid #dedede;
-  border-radius: 7px;
+  height: 54px;
+  border: 1.5px solid var(--l-line);
+  border-radius: 12px;
+  background: var(--l-paper);
   overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .phoneInput:focus-within {
-  border-color: #b58b38;
+  border-color: var(--l-ink);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--l-pink) 55%, transparent);
 }
 
-.phoneInput span {
-  padding: 0 13px;
-  color: #333;
-  font-weight: 700;
-  border-right: 1px solid #dedede;
+.countryCode {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 16px;
+  background: var(--l-pink-soft);
+  border-right: 1.5px solid var(--l-line);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .phoneInput input {
-  border: 0;
-  border-radius: 0;
-}
-
-.primary {
   width: 100%;
-  height: 49px;
-  margin-top: 23px;
-  border: none;
-  border-radius: 7px;
-  background: #171717;
-  color: #fff;
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  cursor: pointer;
-  transition: 0.2s;
+  height: 100%;
+  padding: 0 16px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--l-ink);
+  font: inherit;
+  font-size: 15px;
 }
 
-.primary:hover {
-  background: #b58b38;
-  color: #111;
+.phoneInput input::placeholder,
+.otpInput::placeholder {
+  color: color-mix(in srgb, var(--l-ink) 35%, var(--l-paper));
 }
 
-.primary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.phoneInput input:disabled {
+  color: var(--l-muted);
+  background: #fafafa;
 }
 
-.forgot {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 12px;
+/* ---------- OTP ---------- */
+
+.otpSection {
+  margin-top: 22px;
 }
 
-.forgot a,
-.signup a,
-.resend button {
-  color: #a47b2d;
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.forgot a:hover,
-.signup a:hover,
-.resend button:hover {
-  text-decoration: underline;
-}
-
-.separator {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 27px 0;
-  color: #999;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-
-.separator::before,
-.separator::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: #e5e5e5;
-}
-
-.google {
-  display: flex;
-  justify-content: center;
-  min-height: 42px;
-}
-
-.signup {
+.otpInput {
+  width: 100%;
+  height: 58px;
+  padding: 0 16px;
+  border: 1.5px solid var(--l-line);
+  border-radius: 12px;
+  outline: none;
+  background: var(--l-paper);
+  color: var(--l-ink);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.5em;
   text-align: center;
-  color: #777;
-  font-size: 13px;
-  margin: 27px 0 0;
+  text-indent: 0.5em;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.adminLink {
-  display: block;
-  margin-top: 23px;
-  text-align: center;
-  color: #777;
-  font-size: 12px;
-  text-decoration: none;
+.otpInput:focus {
+  border-color: var(--l-ink);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--l-pink) 55%, transparent);
 }
 
-.adminLink:hover {
-  color: #a47b2d;
-}
-
-.resend {
+.resendRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 17px;
+  margin: 14px 0 12px;
+  font-size: 13px;
+  color: var(--l-muted);
 }
 
-.resend span {
-  color: #888;
-  font-size: 12px;
+.timer {
+  font-weight: 600;
+  color: var(--l-ink);
 }
 
-.resend button {
+.textButton {
   padding: 0;
   border: 0;
   background: transparent;
+  color: var(--l-ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--l-pink);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 
-.error,
-.success {
-  padding: 11px 13px;
-  border-radius: 6px;
-  margin-bottom: 15px;
+.textButton:hover:not(:disabled) {
+  text-decoration-color: var(--l-ink);
+}
+
+.textButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- PRIMARY BUTTON ---------- */
+
+.primaryButton {
+  width: 100%;
+  height: 54px;
+  margin-top: 24px;
+  border: 1.5px solid var(--l-ink);
+  border-radius: 12px;
+  background: var(--l-ink);
+  color: var(--l-paper);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, transform 0.1s;
+}
+
+.primaryButton:hover:not(:disabled) {
+  background: var(--l-pink);
+  color: var(--l-ink);
+}
+
+.primaryButton:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.primaryButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.primaryButton:focus-visible,
+.textButton:focus-visible,
+.signup a:focus-visible {
+  outline: 3px solid var(--l-pink);
+  outline-offset: 3px;
+}
+
+/* ---------- DIVIDER / GOOGLE ---------- */
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 26px 0 22px;
+}
+
+.divider span {
+  flex: 1;
+  height: 1px;
+  background: var(--l-line);
+}
+
+.divider p {
+  margin: 0;
   font-size: 13px;
+  color: var(--l-muted);
 }
 
-.error {
-  color: #a52626;
-  background: #fff0f0;
-  border: 1px solid #ffd1d1;
+.googleButton {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
 }
 
-.success {
-  color: #18733d;
-  background: #edfff3;
-  border: 1px solid #c9f0d5;
+.googleButton > div {
+  max-width: 100%;
 }
 
-@media (max-width: 480px) {
+/* ---------- SIGNUP ---------- */
+
+.signup {
+  margin: 28px 0 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--l-muted);
+}
+
+.signup a {
+  margin-left: 4px;
+  color: var(--l-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--l-pink);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.signup a:hover {
+  text-decoration-color: var(--l-ink);
+}
+
+/* ---------- RESPONSIVE ---------- */
+
+@media (max-width: 850px) {
+  .card {
+    max-width: 480px;
+    min-height: auto;
+    grid-template-columns: 1fr;
+  }
+
+  .brandPanel {
+    display: none;
+  }
+
+  .formPanel {
+    padding: 36px 36px 32px;
+    border-top: 6px solid var(--l-pink);
+  }
+
+  .mobileLogoLink {
+    display: inline-flex;
+    justify-content: center;
+    margin-bottom: 26px;
+  }
+
+  .mobileLogoLink img {
+    width: 130px;
+    max-height: 76px;
+    object-fit: contain;
+  }
+}
+
+@media (max-width: 520px) {
   .page {
-    padding: 18px 12px;
+    padding: 14px 12px;
+    align-items: flex-start;
   }
 
   .card {
-    padding: 32px 22px;
+    border-radius: 16px;
   }
 
-  .card h1 {
-    font-size: 25px;
+  .formPanel {
+    padding: 28px 22px 26px;
   }
 
-  .brand {
-    font-size: 20px;
+  .formHeader h1 {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 360px) {
+  .formPanel {
+    padding: 24px 16px 22px;
+  }
+
+  .countryCode {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .phoneInput input {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  .otpInput {
+    letter-spacing: 0.3em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryButton,
+  .phoneInput,
+  .otpInput {
+    transition: none;
   }
 }

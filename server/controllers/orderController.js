@@ -11,7 +11,7 @@ import generateChallan from '../utils/generateChallan.js';
 
 import {
   getShippingQuote as fetchShippingQuote,
-} from '../services/shiprocketService.js';
+} from '../services/nimbuspostService.js';
 
 // ---------------------------------------------
 // CONSTANTS
@@ -413,7 +413,7 @@ export const createOrder = asyncHandler(async (req, res) => {
   const gstAmount = 0;
 
   // ---------------------------------------------
-  // SERVER-SIDE SHIPPING CALCULATION
+  // NIMBUSPOST SHIPPING CALCULATION
   // ---------------------------------------------
 
   let shippingQuote;
@@ -487,7 +487,7 @@ export const createOrder = asyncHandler(async (req, res) => {
     },
 
     shipping: {
-      provider: 'shiprocket',
+      provider: 'nimbuspost',
       shippingCharge,
       courierName: shippingQuote.courierName || '',
       status: 'pending',

@@ -34,13 +34,17 @@ function loadRazorpayScript() {
     );
 
     if (existingScript) {
-      existingScript.addEventListener('load', () => resolve(true), {
-        once: true,
-      });
+      existingScript.addEventListener(
+        'load',
+        () => resolve(true),
+        { once: true }
+      );
 
-      existingScript.addEventListener('error', () => resolve(false), {
-        once: true,
-      });
+      existingScript.addEventListener(
+        'error',
+        () => resolve(false),
+        { once: true }
+      );
 
       return;
     }
@@ -210,7 +214,7 @@ export default function Checkout() {
     paymentMethod === 'online' ? 'razorpay' : 'cod';
 
   // ---------------------------------------------
-  // SHIPPING QUOTE
+  // NIMBUSPOST SHIPPING QUOTE
   // ---------------------------------------------
 
   useEffect(() => {
@@ -251,7 +255,9 @@ export default function Checkout() {
             Number(data.quote.shippingCharge)
           )
         ) {
-          throw new Error('Invalid shipping quote received.');
+          throw new Error(
+            'Invalid shipping quote received.'
+          );
         }
 
         setShippingQuote(data.quote);
@@ -261,7 +267,8 @@ export default function Checkout() {
           setShippingQuote(null);
 
           setShippingError(
-            error.message || 'Unable to calculate shipping.'
+            error.message ||
+              'Unable to calculate NimbusPost shipping.'
           );
         }
       } finally {
@@ -858,7 +865,7 @@ export default function Checkout() {
 
                   {shippingLoading && (
                     <small>
-                      Checking delivery and shipping charge...
+                      Checking NimbusPost delivery and shipping charge...
                     </small>
                   )}
 
@@ -1093,7 +1100,7 @@ export default function Checkout() {
 
             <p className={styles.note}>
               GST is not charged. Shipping is calculated
-              using Shiprocket. Final shipping charge is
+              using NimbusPost. Final shipping charge is
               verified by our server.
             </p>
           </aside>
