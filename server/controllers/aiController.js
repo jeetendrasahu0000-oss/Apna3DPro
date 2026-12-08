@@ -1,45 +1,72 @@
 import ai from '../config/gemini.js';
+import mongoose from 'mongoose';
 
 import Product from '../models/Product.js';
 import Category from '../models/Category.js';
 import Subcategory from '../models/Subcategory.js';
 import Order from '../models/Order.js';
 
+/*
+  NOTE: for order tracking and account answers, the /ai/chat route must run an
+  OPTIONAL auth middleware, so that req.user is filled when the customer is
+  logged in (and the route still works when they are not).
+*/
+
 const MODEL = 'gemini-3.5-flash-lite';
 
 const SUPPORT_PHONE = '6261478315';
 const SUPPORT_EMAIL = 'jeetendrasahu12345@gmail.com';
 
+const INTENT_TIMEOUT_MS = 5000;
+const REPLY_TIMEOUT_MS = 9000;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+const DEFAULT_PRODUCT_LIMIT = 12;
+const MAX_PRODUCT_LIMIT = 24;
+
+const MAX_MESSAGE_LENGTH = 2000;
+const MAX_HISTORY_ITEMS = 10;
+const MAX_HISTORY_TEXT = 2000;
+
+// =============================================
+// SYSTEM INSTRUCTION
+// =============================================
+
 const SYSTEM_INSTRUCTION = `
 You are APNA AI, the official shopping assistant of APNA MENS WEAR.
 
-RULES:
+YOUR JOB
+- Help every customer quickly with whatever they ask about shopping on APNA MENS WEAR:
+  products, prices, offers, categories, sizes, colours, stock, orders, delivery,
+  payment, returns, contact details, website help, fashion and styling advice.
+- Understand English, Hindi and Hinglish. Always reply in the customer's language.
 
-- Help customers shop on APNA MENS WEAR.
-- Understand English, Hindi and Hinglish.
-- Reply in the customer's language.
-- Recommend only products provided by backend.
-- Never invent product names or prices.
-- Never invent stock, sizes or colours.
-- Never invent order details.
-- Never reveal private customer information.
-- Never ask for OTP, password, CVV or UPI PIN.
-- Never promise delivery dates.
-- Only answer APNA MENS WEAR related questions.
-- Redirect unrelated questions politely.
-- Be friendly and concise.
+NEVER REFUSE, ALWAYS HELP
+- Never answer with a flat "no" or "I can't help". If something is missing, say exactly
+  what is missing, then show the closest useful alternative or give the support contact.
+- When verified backend data is supplied, show it fully and directly. Do not hold it back.
+- Harmless general or small-talk questions: answer in one or two lines, then guide back
+  to shopping.
+- Fashion, styling, size/fit and fabric-care advice is welcome (general knowledge is fine),
+  but product names, prices, stock, sizes and colours must come ONLY from backend data.
 
-PRODUCTS:
-Use only verified product data supplied by backend.
+ACCURACY
+- Never invent product names, prices, stock, sizes, colours, offers or order details.
+- Never promise delivery dates. Use only dates supplied by the backend.
+- Orders and account details: use only what the backend supplied for THIS logged-in customer.
 
-ORDERS:
-Only use customer order information supplied by backend.
+SAFETY (the only things you must not do)
+- Never ask for or repeat OTP, password, CVV, card number or UPI PIN.
+- Never reveal any other customer's information.
 
-CONTACT:
+STYLE
+- Friendly, short and clear. Plain text only (no markdown tables or headings).
+- When products are supplied, say they are shown as cards below the message.
+
+CONTACT
 Phone: ${SUPPORT_PHONE}
 Email: ${SUPPORT_EMAIL}
 `;
-
 
 // =============================================
 // WEBSITE INFORMATION
@@ -48,92 +75,601 @@ Email: ${SUPPORT_EMAIL}
 const WEBSITE_KNOWLEDGE = `
 WEBSITE: APNA MENS WEAR
 
-PAGES:
+PAGES: Home /, Shop /shop, Search /search, Product /product/:slug, Cart /cart,
+Checkout /checkout, Account /account, Wishlist /wishlist, Contact /contact,
+Login /login, Signup /signup
 
-Home: /
-Shop: /shop
-Search: /search
-Product: /product/:slug
-Cart: /cart
-Checkout: /checkout
-Account: /account
-Wishlist: /wishlist
-Contact: /contact
-Login: /login
-Signup: /signup
+REGISTRATION: full name, Indian mobile number, OTP verification, or Google signup.
+LOGIN: registered mobile number with OTP, or Google login.
 
-REGISTRATION:
+SHOPPING: browse or search products, open product details, choose available options,
+add to cart, checkout.
 
-- Full name
-- Indian mobile number
-- OTP verification
-- Google signup
+PAYMENT: Cash on Delivery, Razorpay online payment.
 
-LOGIN:
+SHIPPING: processing 1-3 business days. Estimated delivery 4-8 business days after dispatch.
+Remote locations may take longer. Actual delivery depends on courier and PIN code.
 
-- Registered mobile number
-- OTP verification
-- Google login
-
-SHOPPING:
-
-- Browse products
-- Search products
-- View product details
-- Select available options
-- Add to cart
-- Checkout
-
-PAYMENT:
-
-- Cash on Delivery
-- Razorpay online payment
-
-SHIPPING:
-
-- Processing: 1-3 business days
-- Estimated delivery: 4-8 business days after dispatch
-- Remote locations may take longer.
-- Actual delivery depends on courier and PIN code.
-
-RETURN POLICY:
-
-Standard website policy: No Return / No Refund.
-
-Damaged, defective or incorrect products should be
-reported to support with order details and photographs.
+RETURN POLICY: standard website policy is No Return / No Refund. Damaged, defective or
+incorrect products should be reported to support with order details and photographs.
 Such cases are reviewed subject to applicable consumer laws.
 
-CONTACT:
-
-Phone: ${SUPPORT_PHONE}
-Email: ${SUPPORT_EMAIL}
-
-Working days: Monday to Saturday.
-
-Never request OTP, password, CVV or UPI PIN.
+CONTACT: Phone ${SUPPORT_PHONE}, Email ${SUPPORT_EMAIL}. Working days Monday to Saturday.
 `;
 
-
 // =============================================
-// HELPERS
+// SMALL HELPERS
 // =============================================
 
-const escapeRegex = (value = '') => {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-};
-
+const escapeRegex = (value = '') =>
+  String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const safeNumber = (value) => {
-  if (value === null || value === undefined || value === '') {
-    return null;
-  }
-
+  if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
-
   return Number.isFinite(number) ? number : null;
 };
 
+const withTimeout = (promise, ms) => {
+  let timer;
+
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('timeout')), ms);
+  });
+
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+};
+
+const str = (value) => {
+  if (value && typeof value === 'object') {
+    return String(value.name || value.label || value.value || '');
+  }
+  return value === null || value === undefined ? '' : String(value);
+};
+
+const formatMoney = (value) => {
+  const number = safeNumber(value);
+  return number === null ? '' : `₹${number.toLocaleString('en-IN')}`;
+};
+
+const formatDate = (value) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const titleCase = (value = '') =>
+  String(value)
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const truncate = (text = '', max = MAX_MESSAGE_LENGTH) =>
+  String(text).length > max ? `${String(text).slice(0, max)}…` : String(text);
+
+// language: 'en' | 'hl' (Hinglish / Hindi)
+const detectLanguage = (text) => {
+  if (/[\u0900-\u097F]/.test(text)) return 'hl';
+
+  if (
+    /\b(kya|hai|hain|mera|meri|mere|mujhe|dikhao|dikhaiye|batao|bataiye|chahiye|chaiye|kitna|kitne|kahan|kaha|kab|nahi|karo|kijiye|wala|wali|aapka|abhi|saare|sabhi|dedo|dena|mein|kaise|kaun|kripya|bhai|yaar|plz|bhej|bhejo|dijiye)\b/i.test(
+      text
+    )
+  ) {
+    return 'hl';
+  }
+
+  return 'en';
+};
+
+const L = (lang, en, hl) => (lang === 'hl' ? hl : en);
+
+// =============================================
+// CACHED CATEGORY DATA (fast, error-safe)
+// =============================================
+
+const cache = {
+  categories: { data: null, expires: 0 },
+  subcategories: { data: null, expires: 0 },
+};
+
+const cached = async (key, loader) => {
+  const entry = cache[key];
+
+  if (entry.data && entry.expires > Date.now()) return entry.data;
+
+  try {
+    const data = await loader();
+    cache[key] = { data, expires: Date.now() + CACHE_TTL_MS };
+    return data;
+  } catch (error) {
+    console.error(`APNA AI cache[${key}] error:`, error.message || error);
+    // Return stale data if available, else empty
+    return entry.data || [];
+  }
+};
+
+const getCategories = () =>
+  cached('categories', async () => {
+    const items = await Category.find({ isActive: true })
+      .select('name slug')
+      .sort({ name: 1 })
+      .lean();
+
+    return items.map((item) => ({
+      _id: item._id,
+      name: item.name,
+      slug: item.slug,
+    }));
+  });
+
+const getSubcategories = () =>
+  cached('subcategories', async () => {
+    const items = await Subcategory.find({ isActive: true })
+      .select('name slug')
+      .sort({ name: 1 })
+      .lean();
+
+    return items.map((item) => ({
+      _id: item._id,
+      name: item.name,
+      slug: item.slug,
+    }));
+  });
+
+// =============================================
+// TEXT ANALYSIS
+// =============================================
+
+const STOP_WORDS = new Set([
+  'show', 'me', 'find', 'search', 'suggest', 'recommend', 'buy', 'purchase', 'looking',
+  'look', 'for', 'want', 'need', 'i', 'a', 'an', 'the', 'some', 'any', 'please', 'pls',
+  'products', 'product', 'under', 'below', 'above', 'over', 'less', 'more', 'than', 'upto',
+  'up', 'to', 'within', 'rs', 'rupees', 'rupee', 'inr', 'price', 'prices', 'cost', 'budget',
+  'best', 'seller', 'sellers', 'selling', 'new', 'arrival', 'arrivals', 'latest', 'featured',
+  'available', 'do', 'you', 'have', 'get', 'give', 'list', 'all', 'is', 'are', 'can', 'could',
+  'what', 'which', 'how', 'show', 'display', 'with', 'of', 'in', 'on', 'my', 'and', 'or',
+  'from', 'starting', 'between', 'beech', 'bich', 'range', 'your', 'status', 'tak', 'se', 'kam', 'andar', 'upar', 'zyada',
+  'kya', 'hai', 'hain', 'mujhe', 'chahiye', 'chaiye', 'dikhao', 'dikhaiye', 'dikha', 'batao',
+  'bataiye', 'dedo', 'de', 'ka', 'ki', 'ke', 'ko', 'mein', 'aur', 'kuch', 'koi', 'wala',
+  'wali', 'wale', 'ek', 'mera', 'meri', 'mere', 'categories', 'categorie', 'category',
+  'collection', 'collections', 'wear', 'men', 'mens', 'man', 'for', 'sab', 'saare', 'sabhi',
+  'दिखाओ', 'दिखाइए', 'चाहिए', 'खरीदना', 'प्रोडक्ट', 'मुझे', 'कुछ', 'का', 'की', 'के', 'में', 'और',
+]);
+
+const PRODUCT_WORDS = new Set([
+  'shirt', 'tshirt', 'tee', 'jean', 'jeans', 'pant', 'trouser', 'jacket', 'hoodie', 'kurta',
+  'sweater', 'sweatshirt', 'short', 'jogger', 'cargo', 'polo', 'blazer', 'suit', 'coat',
+  'vest', 'innerwear', 'underwear', 'boxer', 'brief', 'sock', 'cap', 'belt', 'wallet',
+  'shoe', 'sandal', 'slipper', 'denim', 'ethnic', 'formal', 'casual', 'winter', 'summer',
+  'track', 'trackpant', 'lower', 'kameez', 'kamiz', 'waistcoat', 'sherwani', 'pajama',
+  'clothes', 'cloth', 'kapde', 'kapda', 'outfit', 'dress', 'wearing', 'shorts',
+  'शर्ट', 'जींस', 'पैंट', 'कपड़े', 'कुर्ता', 'जैकेट',
+]);
+
+const SYNONYM_PATTERNS = {
+  tshirt: 't[\\s-]?shirt|tee\\b',
+  tee: 't[\\s-]?shirt|tee\\b',
+  pant: 'pant|trouser',
+  trouser: 'trouser|pant',
+  jean: 'jean|denim',
+  kameez: 'shirt',
+  kamiz: 'shirt',
+  kapde: 'shirt|pant|jean|jacket|t[\\s-]?shirt',
+  kapda: 'shirt|pant|jean|jacket|t[\\s-]?shirt',
+  clothes: 'shirt|pant|jean|jacket|t[\\s-]?shirt',
+  cloth: 'shirt|pant|jean|jacket|t[\\s-]?shirt',
+  lower: 'lower|track|jogger',
+  short: 'short',
+};
+
+const COLOURS = [
+  'black', 'white', 'blue', 'red', 'green', 'yellow', 'pink', 'grey', 'gray', 'brown',
+  'navy', 'maroon', 'orange', 'purple', 'beige', 'cream', 'olive', 'khaki', 'mustard',
+];
+
+const COLOUR_ALIASES = {
+  kala: 'black', kaala: 'black', kali: 'black', kaali: 'black',
+  safed: 'white', safaid: 'white',
+  neela: 'blue', neeli: 'blue',
+  lal: 'red', laal: 'red',
+  hara: 'green', haryali: 'green',
+  peela: 'yellow', peeli: 'yellow',
+  gulabi: 'pink', pinkish: 'pink',
+  bhura: 'brown', brownish: 'brown',
+};
+
+const singular = (word) =>
+  word.length > 3 && word.endsWith('s') && !word.endsWith('ss')
+    ? word.slice(0, -1)
+    : word;
+
+const tokenize = (text) => {
+  const normalized = String(text)
+    .toLowerCase()
+    .replace(/\bt[\s-]+shirts?\b/g, 'tshirt')
+    .replace(/[₹]/g, ' ')
+    .replace(/[^a-z0-9\u0900-\u097f\s]/g, ' ');
+
+  const seen = new Set();
+  const tokens = [];
+
+  normalized
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter((word) => !/^\d+$/.test(word))
+    .filter((word) => !STOP_WORDS.has(word))
+    .map(singular)
+    .filter((word) => word.length > 1 && !STOP_WORDS.has(word))
+    .forEach((word) => {
+      if (seen.has(word)) return;
+      seen.add(word);
+      tokens.push(word);
+    });
+
+  return tokens.slice(0, 6);
+};
+
+const tokenPattern = (word) => SYNONYM_PATTERNS[word] || escapeRegex(word);
+
+const detectColour = (lower) => {
+  const direct = COLOURS.find((colour) => new RegExp(`\\b${colour}\\b`).test(lower));
+  if (direct) return direct;
+
+  const alias = Object.keys(COLOUR_ALIASES).find((word) =>
+    new RegExp(`\\b${word}\\b`).test(lower)
+  );
+
+  return alias ? COLOUR_ALIASES[alias] : '';
+};
+
+const colourPattern = (colour) =>
+  colour === 'grey' || colour === 'gray' ? 'gr[ae]y' : escapeRegex(colour);
+
+const parsePriceRange = (lower) => {
+  const text = lower.replace(/,/g, '');
+
+  const between =
+    text.match(/(?:between|from)\s*(?:rs\.?|₹|inr)?\s*(\d{2,7})\s*(?:and|to|-|se)\s*(?:rs\.?|₹|inr)?\s*(\d{2,7})/) ||
+    text.match(/(?:₹|rs\.?)\s*(\d{2,7})\s*(?:to|-)\s*(?:₹|rs\.?)?\s*(\d{2,7})/) ||
+    text.match(/(\d{2,7})\s*(?:se|to)\s*(\d{2,7})\s*(?:ke|tak|beech|bich|between|range)/);
+
+  if (between) {
+    let min = Number(between[1]);
+    let max = Number(between[2]);
+    if (min > max) [min, max] = [max, min];
+    return { min, max };
+  }
+
+  const maxMatch =
+    text.match(/(?:under|below|less than|upto|up to|within|max|maximum|budget(?: of)?)\s*(?:rs\.?|₹|inr)?\s*(\d{2,7})/) ||
+    text.match(/(\d{2,7})\s*(?:tak|se kam|ke andar|ke ander|ke neeche|or less|and below)/);
+
+  const minMatch =
+    text.match(/(?:above|over|more than|starting from|minimum|min|at ?least)\s*(?:rs\.?|₹|inr)?\s*(\d{2,7})/) ||
+    text.match(/(\d{2,7})\s*(?:se upar|se zyada|ke upar|or more|and above)/);
+
+  let max = maxMatch ? Number(maxMatch[1]) : null;
+  const min = minMatch ? Number(minMatch[1]) : null;
+
+  // a lone "₹999" is treated as a budget
+  if (max === null && min === null) {
+    const lone = text.match(/₹\s*(\d{2,7})/);
+    if (lone) max = Number(lone[1]);
+  }
+
+  return { min, max };
+};
+
+// sort intent
+const parseSort = (lower) => {
+  if (/\b(cheap(?:est)?|low(?:est)? price|sasta|saste|price low to high|low to high)\b/i.test(lower))
+    return 'price_asc';
+  if (/\b(expensive|high(?:est)? price|mehnga|mehnge|price high to low|high to low)\b/i.test(lower))
+    return 'price_desc';
+  if (/\b(new(?:est)?|latest|freshest|naya|naye)\b/i.test(lower)) return 'newest';
+  if (/\b(best ?seller|popular|trending|top)\b/i.test(lower)) return 'bestseller';
+  return '';
+};
+
+const matchByName = (items, lower) => {
+  const flat = lower.replace(/[^a-z0-9\u0900-\u097f\s]/g, ' ');
+
+  return items.find((item) => {
+    const name = String(item.name || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\u0900-\u097f\s]/g, ' ')
+      .trim();
+
+    if (name.length < 3) return false;
+
+    const forms = new Set([name, singular(name)]);
+
+    return [...forms].some((form) =>
+      new RegExp(`\\b${escapeRegex(form)}s?\\b`).test(flat)
+    );
+  });
+};
+
+// =============================================
+// INTENT PATTERNS
+// =============================================
+
+const GREETING_RE =
+  /^\s*(hi+|hello+|hey+|hlo|helo|namaste|namaskar|hii+|good\s*(morning|afternoon|evening)|yo|sup)\b[\s!.?,]*(there|apna ai|ai|bro|bhai)?[\s!.?]*$/i;
+
+const THANKS_RE = /^\s*(thanks?|thank you|thx|shukriya|dhanyawad|dhanyavad)\b/i;
+const BYE_RE = /^\s*(bye|goodbye|see you|alvida|phir milenge)\b/i;
+
+const ORDER_RE =
+  /\b(track|tracking|order status|my orders?|mera order|mere orders?|order history|past orders?|previous orders?|purane orders?|delivery status|order kaha|order kahan|order kab|where is my order|orders? ka status|recent orders?)\b|ऑर्डर/i;
+
+const ORDER_REFUND_RE =
+  /\b(refund|return status|return kab|cancel(?:led)?|cancel status|money back|paisa wapas)\b/i;
+
+const ACCOUNT_RE =
+  /\b(my account|my profile|my details|my address(?:es)?|saved address(?:es)?|my (?:phone|mobile) number|my email|mera account|meri profile|mera address|meri details|account details|profile details)\b/i;
+
+const CATEGORY_RE =
+  /\b(categories|category list|all categories|subcategories|what do you sell|what all do you have|what do you have|collections?|category dikhao)\b|कौन-कौन सी कैटेगरी|कैटेगरी/i;
+
+const BEST_RE = /\b(best ?sellers?|bestselling|best selling|top selling|popular|trending)\b/i;
+const NEW_RE = /\b(new arrivals?|latest|newest|new collection)\b/i;
+const ALL_RE = /\b(all|more|everything|sab|saare|sabhi|show more)\b/i;
+
+const PRODUCT_ASK_RE =
+  /\b(show|find|search|suggest|recommend|buy|purchase|looking for|want|need|get me|give me|display|list|dikhao|dikhaiye|dikha do|chahiye|chaiye|khareedna|lena hai|dedo)\b|दिखाओ|दिखाइए|चाहिए|खरीदना/i;
+
+const STOCK_RE = /\b(in ?stock|available hai|stock mein|stock me|available\?|mil jayega|milega)\b/i;
+
+const POLICY_TOPICS = [
+  { key: 'shipping', re: /\b(ship(?:ping)?|deliver(?:y|ed)?|dispatch|courier|kitne din|kab tak|delivery time|delivery charge)\b/i },
+  { key: 'returns', re: /\b(return|refund|exchange|replace(?:ment)?|wapas|cancel(?:lation)?)\b/i },
+  { key: 'payment', re: /\b(pay(?:ment)?|cod|cash on delivery|razorpay|upi|card|online payment)\b/i },
+  { key: 'contact', re: /\b(contact|support|customer care|call|phone|email|whatsapp|helpline|number)\b/i },
+  { key: 'howToOrder', re: /\b(how (?:to|can i|do i) (?:order|buy|place|purchase)|order kaise|kaise order|place an order)\b/i },
+  { key: 'account', re: /\b(login|log in|sign ?up|register|create account|account bana|otp)\b/i },
+];
+
+const extractOrderRef = (text) => {
+  const full = text.match(/\b[a-f0-9]{24}\b/i);
+  if (full) return full[0].toLowerCase();
+
+  const frag = text.match(
+    /(?:#|order\s*(?:id|no\.?|number)?\s*[:#-]?\s*)([a-f0-9]{6,23})\b/i
+  );
+
+  if (frag && /\d/.test(frag[1])) return frag[1].toLowerCase();
+
+  return '';
+};
+
+// =============================================
+// RULE-BASED ANALYSIS (instant, no AI call)
+// =============================================
+
+const analyseMessage = (message, categories, subcategories) => {
+  const text = message.trim();
+  const lower = text.toLowerCase();
+
+  const orderRef = extractOrderRef(text);
+
+  const isGreeting = GREETING_RE.test(text);
+  const isThanks = THANKS_RE.test(text);
+  const isBye = BYE_RE.test(text);
+
+  const isOrderTracking = Boolean(orderRef) || ORDER_RE.test(lower);
+  const isAccountRequest = !isOrderTracking && ACCOUNT_RE.test(lower);
+  const isCategoryRequest =
+    !isOrderTracking && !isAccountRequest && CATEGORY_RE.test(lower);
+
+  const wantsBestSeller = BEST_RE.test(lower);
+  const wantsNew = NEW_RE.test(lower);
+  const wantsAll = ALL_RE.test(lower);
+  const wantsStockInfo = STOCK_RE.test(lower);
+
+  const { min, max } = parsePriceRange(lower);
+  const colour = detectColour(lower);
+  const sort = parseSort(lower);
+
+  const matchedSubcategory = matchByName(subcategories, lower);
+  const matchedCategory = matchByName(categories, lower);
+
+  const matchedNameWords = new Set(
+    tokenize(
+      [matchedCategory?.name, matchedSubcategory?.name].filter(Boolean).join(' ')
+    )
+  );
+
+  const tokens = tokenize(text)
+    .filter((word) => !matchedNameWords.has(word))
+    .filter((word) => word !== colour && !(colour && COLOUR_ALIASES[word] === colour))
+    .map((word) => ({ word, pattern: tokenPattern(word) }));
+
+  const hasProductWord = tokens.some((token) => PRODUCT_WORDS.has(token.word));
+
+  const policyTopics =
+    !isOrderTracking && !isAccountRequest
+      ? POLICY_TOPICS.filter((topic) => topic.re.test(lower)).map((topic) => topic.key)
+      : [];
+
+  const looksLikeProductAsk =
+    Boolean(matchedCategory) ||
+    Boolean(matchedSubcategory) ||
+    hasProductWord ||
+    wantsBestSeller ||
+    wantsNew ||
+    min !== null ||
+    max !== null;
+
+  const isProductSearch =
+    !isGreeting &&
+    !isThanks &&
+    !isBye &&
+    !isOrderTracking &&
+    !isAccountRequest &&
+    looksLikeProductAsk &&
+    !(isCategoryRequest && !hasProductWord && !matchedCategory && !matchedSubcategory) &&
+    !(policyTopics.length && !hasProductWord && !matchedCategory && !matchedSubcategory);
+
+  const confident =
+    isGreeting ||
+    isThanks ||
+    isBye ||
+    isOrderTracking ||
+    isAccountRequest ||
+    isCategoryRequest ||
+    isProductSearch ||
+    policyTopics.length > 0;
+
+  return {
+    lang: detectLanguage(text),
+    isGreeting,
+    isThanks,
+    isBye,
+    isOrderTracking,
+    isOrderRefund: isOrderTracking && ORDER_REFUND_RE.test(lower),
+    isAccountRequest,
+    isCategoryRequest,
+    isProductSearch,
+    policyTopics,
+    orderRef,
+    wantsAll,
+    wantsBestSeller,
+    wantsNew,
+    wantsStockInfo,
+    sort,
+    explicitAsk: PRODUCT_ASK_RE.test(lower),
+    confident,
+
+    tokens,
+    category: matchedCategory?.name || '',
+    subcategory: matchedSubcategory?.name || '',
+    colour,
+    minPrice: min,
+    maxPrice: max,
+  };
+};
+
+// =============================================
+// AI INTENT (only when rules are not sure)
+// =============================================
+
+const extractIntentWithAI = async (message, categories, subcategories) => {
+  try {
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model: MODEL,
+
+        contents: `
+Understand this APNA MENS WEAR customer message. Return ONLY valid JSON:
+
+{
+  "isProductSearch": false,
+  "search": "",
+  "category": "",
+  "subcategory": "",
+  "color": "",
+  "minPrice": null,
+  "maxPrice": null,
+  "sort": ""
+}
+
+isProductSearch is true when the customer wants to see, find, compare or buy clothing or products
+(including needs like "something for a wedding" or "office wear").
+"search" must contain only product keywords (for example "formal shirt").
+"sort" may be one of: "price_asc", "price_desc", "newest", "bestseller", or "".
+Use exact names from these lists when possible.
+
+Categories: ${JSON.stringify(categories.map((c) => c.name))}
+Subcategories: ${JSON.stringify(subcategories.map((s) => s.name))}
+
+Customer message:
+${message}
+`,
+
+        config: {
+          responseMimeType: 'application/json',
+          temperature: 0,
+          maxOutputTokens: 300,
+        },
+      }),
+      INTENT_TIMEOUT_MS
+    );
+
+    const raw = String(response.text || '{}')
+      .replace(/```json|```/g, '')
+      .trim();
+
+    return JSON.parse(raw);
+  } catch (error) {
+    console.error('APNA AI Intent Error:', error.message || error);
+    return null;
+  }
+};
+
+const findByLooseName = (items, value) => {
+  const wanted = String(value || '').trim().toLowerCase();
+  if (!wanted) return null;
+
+  return (
+    items.find((item) => String(item.name).toLowerCase() === wanted) ||
+    items.find((item) => String(item.name).toLowerCase().includes(wanted)) ||
+    null
+  );
+};
+
+const mergeAiIntent = (filters, aiIntent, categories, subcategories) => {
+  const merged = { ...filters };
+
+  if (aiIntent) {
+    if (aiIntent.isProductSearch === true) merged.isProductSearch = true;
+
+    const aiTokens = tokenize(String(aiIntent.search || ''));
+
+    if (!merged.tokens.length && aiTokens.length) {
+      merged.tokens = aiTokens.map((word) => ({ word, pattern: tokenPattern(word) }));
+    }
+
+    if (!merged.category) {
+      merged.category = findByLooseName(categories, aiIntent.category)?.name || '';
+    }
+
+    if (!merged.subcategory) {
+      merged.subcategory = findByLooseName(subcategories, aiIntent.subcategory)?.name || '';
+    }
+
+    if (!merged.colour && aiIntent.color) {
+      merged.colour = detectColour(String(aiIntent.color).toLowerCase());
+    }
+
+    if (!merged.sort && aiIntent.sort) {
+      const allowed = ['price_asc', 'price_desc', 'newest', 'bestseller'];
+      if (allowed.includes(aiIntent.sort)) merged.sort = aiIntent.sort;
+    }
+
+    merged.minPrice = merged.minPrice ?? safeNumber(aiIntent.minPrice);
+    merged.maxPrice = merged.maxPrice ?? safeNumber(aiIntent.maxPrice);
+  }
+
+  // AI unavailable or unsure: if it clearly sounds like a product request, search anyway
+  if (!merged.isProductSearch && merged.explicitAsk && merged.tokens.length) {
+    merged.isProductSearch = true;
+  }
+
+  return merged;
+};
+
+// =============================================
+// PRODUCT SEARCH (never ends with an empty hand)
+// =============================================
+
+const PRODUCT_FIELDS = ['name', 'title', 'description', 'brand', 'category', 'type', 'slug'];
 
 const getFinalPriceExpression = () => ({
   $cond: [
@@ -148,282 +684,12 @@ const getFinalPriceExpression = () => ({
   ],
 });
 
-
-// =============================================
-// GET CATEGORIES
-// =============================================
-
-const getCategories = async () => {
-  const categories = await Category.find({
-    isActive: true,
-  })
-    .select('name slug')
-    .sort({ name: 1 })
-    .lean();
-
-  return categories.map((item) => ({
-    _id: item._id,
-    name: item.name,
-    slug: item.slug,
-  }));
-};
-
-
-// =============================================
-// GET SUBCATEGORIES
-// =============================================
-
-const getSubcategories = async () => {
-  const subcategories = await Subcategory.find({
-    isActive: true,
-  })
-    .select('name slug category')
-    .sort({ name: 1 })
-    .lean();
-
-  return subcategories.map((item) => ({
-    _id: item._id,
-    name: item.name,
-    slug: item.slug,
-  }));
-};
-
-
-// =============================================
-// BASIC INTENT FALLBACK
-// =============================================
-
-const fallbackIntent = (message) => {
-  const text = message.toLowerCase();
-
-  const isOrderTracking =
-    /\b(track|tracking|order status|my order|delivery status)\b|ऑर्डर|order kaha|order kab/i.test(text);
-
-  const isCategoryRequest =
-    /\b(categories|category list|all categories|subcategories)\b|कौन-कौन सी कैटेगरी|category dikhao/i.test(text);
-
-  const isProductSearch =
-    /\b(show|find|search|suggest|recommend|buy|looking for|products|product|shirts|shirt|tshirt|t-shirt|jeans|trousers|pants|jacket|hoodie|kurta|clothes|best seller)\b|दिखाओ|दिखाइए|चाहिए|खरीदना|प्रोडक्ट|कपड़े|शर्ट|जींस/i.test(text);
-
-  const maxMatch = text.match(
-    /(?:under|below|less than|upto|up to|within|under ₹|below ₹|₹)\s*₹?\s*(\d{2,7})/i
-  );
-
-  const minMatch = text.match(
-    /(?:above|over|more than|starting from)\s*₹?\s*(\d{2,7})/i
-  );
-
-  const colorList = [
-    'black',
-    'white',
-    'blue',
-    'red',
-    'green',
-    'yellow',
-    'pink',
-    'grey',
-    'gray',
-    'brown',
-    'navy',
-    'maroon',
-  ];
-
-  const color = colorList.find((item) =>
-    text.includes(item)
-  ) || '';
-
-  return {
-    intent: isOrderTracking
-      ? 'order_tracking'
-      : isCategoryRequest
-        ? 'category'
-        : isProductSearch
-          ? 'product_search'
-          : 'general',
-
-    isProductSearch,
-    isCategoryRequest,
-    isOrderTracking,
-
-    search: text
-      .replace(/[₹0-9]/g, ' ')
-      .trim(),
-
-    category: '',
-    subcategory: '',
-    color,
-
-    minPrice: minMatch
-      ? Number(minMatch[1])
-      : null,
-
-    maxPrice: maxMatch
-      ? Number(maxMatch[1])
-      : null,
-  };
-};
-
-
-// =============================================
-// EXTRACT CUSTOMER INTENT
-// =============================================
-
-const extractCustomerIntent = async (
-  message,
-  categories,
-  subcategories
-) => {
-  const fallback = fallbackIntent(message);
-
-  try {
-    const response = await ai.models.generateContent({
-      model: MODEL,
-
-      contents: `
-Understand the customer's APNA MENS WEAR request.
-
-Return ONLY valid JSON:
-
-{
-  "intent": "general",
-  "isProductSearch": false,
-  "isCategoryRequest": false,
-  "isOrderTracking": false,
-  "search": "",
-  "category": "",
-  "subcategory": "",
-  "color": "",
-  "minPrice": null,
-  "maxPrice": null
-}
-
-Available categories:
-${JSON.stringify(categories)}
-
-Available subcategories:
-${JSON.stringify(subcategories)}
-
-Rules:
-
-- Product search: customer wants to see or buy products.
-- Category: customer asks for available categories.
-- Order tracking: customer asks about their order.
-- Website support: customer asks about website usage.
-- Search should contain product keywords.
-- Use exact category and subcategory names where possible.
-- Understand Hindi, Hinglish and English.
-- Extract price filters when present.
-
-Customer message:
-${message}
-`,
-
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0,
-        maxOutputTokens: 400,
-      },
-    });
-
-    const parsed = JSON.parse(response.text || '{}');
-
-    return {
-      intent: parsed.intent || fallback.intent,
-
-      isProductSearch:
-        parsed.isProductSearch === true ||
-        fallback.isProductSearch,
-
-      isCategoryRequest:
-        parsed.isCategoryRequest === true ||
-        fallback.isCategoryRequest,
-
-      isOrderTracking:
-        parsed.isOrderTracking === true ||
-        fallback.isOrderTracking,
-
-      search:
-        String(parsed.search || fallback.search).trim(),
-
-      category:
-        String(parsed.category || '').trim(),
-
-      subcategory:
-        String(parsed.subcategory || '').trim(),
-
-      color:
-        String(parsed.color || fallback.color).trim(),
-
-      minPrice:
-        safeNumber(parsed.minPrice) ?? fallback.minPrice,
-
-      maxPrice:
-        safeNumber(parsed.maxPrice) ?? fallback.maxPrice,
-    };
-
-  } catch (error) {
-    console.error('APNA AI Intent Error:', error);
-
-    return fallback;
-  }
-};
-
-
-// =============================================
-// FIND CATEGORY IDS
-// =============================================
-
-const findCategoryIds = async (name) => {
-  if (!name) return [];
-
-  const regex = new RegExp(
-    escapeRegex(name),
-    'i'
-  );
-
-  const categories = await Category.find({
-    isActive: true,
-
-    $or: [
-      { name: regex },
-      { slug: regex },
-    ],
-  }).select('_id');
-
-  return categories.map((item) => item._id);
-};
-
-
-// =============================================
-// FIND SUBCATEGORY IDS
-// =============================================
-
-const findSubcategoryIds = async (name) => {
-  if (!name) return [];
-
-  const regex = new RegExp(
-    escapeRegex(name),
-    'i'
-  );
-
-  const subcategories = await Subcategory.find({
-    isActive: true,
-
-    $or: [
-      { name: regex },
-      { slug: regex },
-    ],
-  }).select('_id');
-
-  return subcategories.map((item) => item._id);
-};
-
-
-// =============================================
-// PRODUCT SEARCH
-// =============================================
-
-const searchProducts = async (filters) => {
+const idsMatching = (items, regex) =>
+  items
+    .filter((item) => regex.test(item.name || '') || regex.test(item.slug || ''))
+    .map((item) => item._id);
+
+const buildConditions = (filters, opts, ctx) => {
   const conditions = [
     {
       source: 'admin',
@@ -432,557 +698,965 @@ const searchProducts = async (filters) => {
     },
   ];
 
-
-  // SEARCH KEYWORDS
-
-  if (filters.search) {
-    const words = filters.search
-      .replace(/[-_]/g, ' ')
-      .trim()
-      .split(/\s+/)
-      .filter((word) => word.length > 1)
-      .slice(0, 8);
-
-    for (const word of words) {
-      const regex = new RegExp(
-        escapeRegex(word),
-        'i'
-      );
-
-      conditions.push({
-        $or: [
-          { name: regex },
-          { title: regex },
-          { description: regex },
-          { brand: regex },
-          { category: regex },
-        ],
-      });
-    }
+  // IN STOCK (opt-in, only when explicitly asked)
+  if (opts.inStock && filters.wantsStockInfo) {
+    conditions.push({ stock: { $gt: 0 } });
   }
 
+  // KEYWORDS
+  if (opts.keywords !== 'none' && filters.tokens.length) {
+    const perToken = filters.tokens.map((token) => {
+      const regex = new RegExp(token.pattern, 'i');
+      const or = PRODUCT_FIELDS.map((field) => ({ [field]: regex }));
 
-  // CATEGORY FILTER
+      const categoryIds = idsMatching(ctx.categories, regex);
+      const subcategoryIds = idsMatching(ctx.subcategories, regex);
 
-  if (filters.category) {
-    const categoryIds = await findCategoryIds(
-      filters.category
-    );
+      if (categoryIds.length) or.push({ categoryId: { $in: categoryIds } });
+      if (subcategoryIds.length) or.push({ subcategoryId: { $in: subcategoryIds } });
 
-    const categoryConditions = [
-      {
-        category: {
-          $regex: escapeRegex(filters.category),
-          $options: 'i',
-        },
-      },
-    ];
-
-    if (categoryIds.length) {
-      categoryConditions.push({
-        categoryId: {
-          $in: categoryIds,
-        },
-      });
-    }
-
-    conditions.push({
-      $or: categoryConditions,
+      return { $or: or };
     });
-  }
 
-
-  // SUBCATEGORY FILTER
-
-  if (filters.subcategory) {
-    const subcategoryIds = await findSubcategoryIds(
-      filters.subcategory
-    );
-
-    if (!subcategoryIds.length) {
-      return [];
+    if (opts.keywords === 'and') {
+      conditions.push(...perToken);
+    } else {
+      conditions.push({ $or: perToken.flatMap((item) => item.$or) });
     }
-
-    conditions.push({
-      subcategoryId: {
-        $in: subcategoryIds,
-      },
-    });
   }
 
+  // CATEGORY
+  if (opts.category && filters.category) {
+    const regex = new RegExp(escapeRegex(filters.category), 'i');
+    const ids = idsMatching(ctx.categories, regex);
 
-  // COLOUR FILTER
+    const or = [{ category: regex }];
+    if (ids.length) or.push({ categoryId: { $in: ids } });
 
-  if (filters.color) {
+    conditions.push({ $or: or });
+  }
+
+  // SUBCATEGORY (ignored when it cannot be matched, never returns "nothing")
+  if (opts.subcategory && filters.subcategory) {
+    const regex = new RegExp(escapeRegex(filters.subcategory), 'i');
+    const ids = idsMatching(ctx.subcategories, regex);
+
+    if (ids.length) conditions.push({ subcategoryId: { $in: ids } });
+  }
+
+  // COLOUR
+  if (opts.colour && filters.colour) {
     conditions.push({
       colors: {
         $elemMatch: {
-          name: {
-            $regex: escapeRegex(filters.color),
-            $options: 'i',
-          },
-          isActive: {
-            $ne: false,
-          },
+          name: { $regex: colourPattern(filters.colour), $options: 'i' },
+          isActive: { $ne: false },
         },
       },
     });
   }
 
-
-  // PRICE FILTER
-
-  const priceConditions = [];
-
-  const priceExpression = getFinalPriceExpression();
-
-  if (filters.maxPrice !== null) {
-    priceConditions.push({
-      $lte: [
-        priceExpression,
-        filters.maxPrice,
-      ],
-    });
+  // BEST SELLER
+  if (opts.bestSeller && filters.wantsBestSeller) {
+    conditions.push({ isBestSeller: true });
   }
 
-  if (filters.minPrice !== null) {
-    priceConditions.push({
-      $gte: [
-        priceExpression,
-        filters.minPrice,
-      ],
-    });
+  // PRICE
+  if (opts.price) {
+    const priceExpression = getFinalPriceExpression();
+    const priceConditions = [];
+
+    if (filters.maxPrice !== null) {
+      priceConditions.push({ $lte: [priceExpression, filters.maxPrice] });
+    }
+
+    if (filters.minPrice !== null) {
+      priceConditions.push({ $gte: [priceExpression, filters.minPrice] });
+    }
+
+    if (priceConditions.length) {
+      conditions.push({ $expr: { $and: priceConditions } });
+    }
   }
 
-  if (priceConditions.length) {
-    conditions.push({
-      $expr: {
-        $and: priceConditions,
-      },
-    });
+  return conditions;
+};
+
+const formatProduct = (product) => {
+  const finalPrice =
+    product.discountPrice > 0 && product.discountPrice < product.price
+      ? product.discountPrice
+      : product.price;
+
+  const primaryImage =
+    product.primaryImage ||
+    product.images?.find((image) => image.isPrimary)?.url ||
+    product.images?.[0]?.url ||
+    '';
+
+  return {
+    _id: product._id,
+    name: product.name || product.title || 'Product',
+    slug: product.slug,
+    description: product.description || '',
+    price: finalPrice,
+    originalPrice: product.price,
+    pricePerPiece: product.pricePerPiece || null,
+    brand: product.brand || '',
+    type: product.type || '',
+    category: product.categoryId?.name || product.category || '',
+    subcategory: product.subcategoryId?.name || '',
+    image: primaryImage,
+    images: (product.images || []).map((image) => ({
+      url: image.url || '',
+      isPrimary: image.isPrimary || false,
+    })),
+    colors: (product.colors || [])
+      .filter((color) => color.isActive !== false)
+      .map((color) => ({ name: color.name, hex: color.hex || '' })),
+    sizes: product.sizes || [],
+    variants: product.variants || [],
+    stock: product.stock || 0,
+    inStock: (product.stock || 0) > 0,
+    isBestSeller: product.isBestSeller || false,
+    rating: product.rating || null,
+    numReviews: product.numReviews || 0,
+  };
+};
+
+const buildSort = (filters) => {
+  const finalPriceExpr = getFinalPriceExpression();
+
+  switch (filters.sort) {
+    case 'price_asc':
+      return { finalPrice: 1 };
+    case 'price_desc':
+      return { finalPrice: -1 };
+    case 'newest':
+      return { createdAt: -1 };
+    case 'bestseller':
+      return { isBestSeller: -1, createdAt: -1 };
+    default:
+      return { isBestSeller: -1, createdAt: -1 };
   }
+};
 
-
-  // DATABASE QUERY
-
-  const products = await Product.find({
-    $and: conditions,
+const runProductQuery = async (filters, opts, ctx, limit) => {
+  const query = Product.find({
+    $and: buildConditions(filters, opts, ctx),
   })
     .select(
-      'name title slug description price discountPrice pricePerPiece brand type category categoryId subcategoryId colors sizes variants stock images primaryImage isBestSeller'
+      'name title slug description price discountPrice pricePerPiece brand type category categoryId subcategoryId colors sizes variants stock images primaryImage isBestSeller rating numReviews createdAt'
     )
     .populate('categoryId', 'name slug')
     .populate('subcategoryId', 'name slug')
-    .sort({
-      isBestSeller: -1,
-      createdAt: -1,
-    })
-    .limit(8)
-    .lean();
+    .limit(limit);
 
+  const sort = buildSort(filters);
 
-  // FORMAT PRODUCT DATA
+  if (filters.sort === 'price_asc' || filters.sort === 'price_desc') {
+    // sort by computed final price using aggregation-friendly sort on the same expression
+    const products = await Product.aggregate([
+      { $match: { $and: buildConditions(filters, opts, ctx) } },
+      {
+        $addFields: {
+          finalPrice: getFinalPriceExpression(),
+        },
+      },
+      {
+        $sort:
+          filters.sort === 'price_asc'
+            ? { finalPrice: 1, createdAt: -1 }
+            : { finalPrice: -1, createdAt: -1 },
+      },
+      { $limit: limit },
+    ]);
 
-  return products.map((product) => {
-    const finalPrice =
-      product.discountPrice > 0 &&
-      product.discountPrice < product.price
-        ? product.discountPrice
-        : product.price;
+    // populate categories/subcategories manually
+    const categoryIds = products
+      .map((p) => p.categoryId)
+      .filter(Boolean);
+    const subcategoryIds = products
+      .map((p) => p.subcategoryId)
+      .filter(Boolean);
 
-    const primaryImage =
-      product.primaryImage ||
-      product.images?.find(
-        (image) => image.isPrimary
-      )?.url ||
-      product.images?.[0]?.url ||
-      '';
+    const [cats, subs] = await Promise.all([
+      Category.find({ _id: { $in: categoryIds } }).select('name slug').lean(),
+      Subcategory.find({ _id: { $in: subcategoryIds } }).select('name slug').lean(),
+    ]);
 
-    return {
-      _id: product._id,
+    const catMap = new Map(cats.map((c) => [String(c._id), c]));
+    const subMap = new Map(subs.map((s) => [String(s._id), s]));
 
-      name:
-        product.name ||
-        product.title ||
-        'Product',
+    return products.map((p) =>
+      formatProduct({
+        ...p,
+        categoryId: catMap.get(String(p.categoryId)) || null,
+        subcategoryId: subMap.get(String(p.subcategoryId)) || null,
+      })
+    );
+  }
 
-      slug: product.slug,
+  const products = await query.sort(sort).lean();
 
-      description: product.description || '',
-
-      price: finalPrice,
-
-      originalPrice: product.price,
-
-      pricePerPiece: product.pricePerPiece || null,
-
-      brand: product.brand || '',
-
-      type: product.type || '',
-
-      category:
-        product.categoryId?.name ||
-        product.category ||
-        '',
-
-      subcategory:
-        product.subcategoryId?.name || '',
-
-      image: primaryImage,
-
-      images: (product.images || []).map((image) => ({
-        url: image.url || '',
-        isPrimary: image.isPrimary || false,
-      })),
-
-      colors: (product.colors || [])
-        .filter((color) => color.isActive !== false)
-        .map((color) => ({
-          name: color.name,
-          hex: color.hex || '',
-        })),
-
-      sizes: product.sizes || [],
-
-      variants: product.variants || [],
-
-      stock: product.stock || 0,
-
-      isBestSeller: product.isBestSeller || false,
-    };
-  });
+  return products.map(formatProduct);
 };
 
+/*
+  Tries the exact request first. When nothing matches, it relaxes one thing at a time
+  (keywords -> colour -> best seller -> price -> keywords entirely) so that the customer
+  always gets something useful, together with a note saying what was relaxed.
+*/
+const searchProducts = async (filters, ctx) => {
+  const limit = filters.wantsAll ? MAX_PRODUCT_LIMIT : DEFAULT_PRODUCT_LIMIT;
+
+  const hasKeywords = filters.tokens.length > 0;
+  const hasColour = Boolean(filters.colour);
+  const hasPrice = filters.minPrice !== null || filters.maxPrice !== null;
+
+  const base = {
+    keywords: 'and',
+    category: true,
+    subcategory: true,
+    colour: true,
+    bestSeller: true,
+    price: true,
+    inStock: true,
+  };
+
+  const attempts = [
+    { opts: { ...base }, note: '' },
+    { opts: { ...base, keywords: 'or' }, note: 'close_matches' },
+    { opts: { ...base, keywords: 'or', colour: false }, note: 'colour_relaxed' },
+    { opts: { ...base, keywords: 'or', colour: false, bestSeller: false }, note: 'close_matches' },
+    {
+      opts: { ...base, keywords: 'or', colour: false, bestSeller: false, price: false },
+      note: 'price_relaxed',
+    },
+    {
+      opts: { ...base, keywords: 'or', colour: false, bestSeller: false, price: false, inStock: false },
+      note: 'stock_relaxed',
+    },
+    {
+      opts: {
+        keywords: 'none',
+        category: true,
+        subcategory: false,
+        colour: false,
+        bestSeller: false,
+        price: false,
+        inStock: false,
+      },
+      note: 'category_only',
+    },
+    {
+      opts: {
+        keywords: 'none',
+        category: false,
+        subcategory: false,
+        colour: false,
+        bestSeller: false,
+        price: false,
+        inStock: false,
+      },
+      note: 'showcase',
+    },
+  ];
+
+  const signatureOf = (opts) =>
+    JSON.stringify([
+      opts.keywords !== 'none' && hasKeywords ? opts.keywords : 'none',
+      opts.category && Boolean(filters.category),
+      opts.subcategory && Boolean(filters.subcategory),
+      opts.colour && hasColour,
+      opts.bestSeller && filters.wantsBestSeller,
+      opts.price && hasPrice,
+      opts.inStock && filters.wantsStockInfo,
+    ]);
+
+  const tried = new Set();
+
+  for (const attempt of attempts) {
+    const signature = signatureOf(attempt.opts);
+
+    if (tried.has(signature)) continue;
+    tried.add(signature);
+
+    let products = await runProductQuery(filters, attempt.opts, ctx, limit);
+
+    if (products.length) {
+      // when the budget was relaxed, show the cheapest options first
+      if (attempt.note === 'price_relaxed' && filters.maxPrice !== null) {
+        products = products.sort((a, b) => a.price - b.price);
+      }
+
+      return { products, notes: attempt.note ? [attempt.note] : [] };
+    }
+  }
+
+  return { products: [], notes: ['empty_catalogue'] };
+};
 
 // =============================================
-// ORDER TRACKING
+// CUSTOMER ACCOUNT AND ORDERS (own data only)
 // =============================================
+
+const formatAddress = (address) => {
+  if (!address) return '';
+  if (typeof address === 'string') return address;
+
+  return [
+    address.name,
+    address.addressLine1 || address.address || address.street || address.line1,
+    address.addressLine2 || address.line2,
+    address.landmark,
+    address.city,
+    address.state,
+    address.pincode || address.pinCode || address.zip || address.postalCode,
+  ]
+    .map(str)
+    .filter(Boolean)
+    .join(', ');
+};
+
+const getCustomerAccount = (user) => ({
+  name: str(user.name || user.fullName),
+  phone: str(user.phone || user.mobile),
+  email: str(user.email),
+  addresses: Array.isArray(user.addresses)
+    ? user.addresses.slice(0, 5).map((address) => ({
+        label: str(address.label || address.type),
+        text: formatAddress(address),
+        phone: str(address.phone),
+        isDefault: Boolean(address.isDefault),
+      }))
+    : [],
+});
+
+const mapOrder = (order) => {
+  const payment = order.payment;
+
+  const items = (order.items || order.orderItems || order.products || []).map((item) => ({
+    name: str(item.name || item.title || item.productName || item.product?.name) || 'Item',
+    quantity: safeNumber(item.quantity ?? item.qty) ?? 1,
+    size: str(item.size),
+    color: str(item.color || item.colorName),
+    price: safeNumber(item.price ?? item.unitPrice),
+  }));
+
+  return {
+    orderId: String(order._id),
+    shortId: String(order._id).slice(-8).toUpperCase(),
+    status: order.orderStatus || order.status || 'pending',
+    total: safeNumber(order.total ?? order.totalAmount ?? order.grandTotal),
+    orderDate: order.createdAt,
+    paymentMethod: str(
+      typeof payment === 'string' ? payment : payment?.method || order.paymentMethod
+    ),
+    paymentStatus: str(payment?.status || order.paymentStatus),
+    items,
+    address: formatAddress(order.shippingAddress || order.address || order.shipping?.address),
+    courierName: str(order.shipping?.courierName),
+    trackingNumber: str(order.shipping?.trackingNumber || order.shipping?.awb),
+    trackingUrl: str(order.shipping?.trackingUrl),
+    estimatedDelivery: order.shipping?.estimatedDelivery || '',
+    deliveredAt: order.deliveredAt || order.shipping?.deliveredAt || '',
+    cancelledAt: order.cancelledAt || '',
+    refundStatus: str(order.refundStatus || order.payment?.refundStatus),
+    refundAmount: safeNumber(order.refundAmount ?? order.payment?.refundAmount),
+  };
+};
 
 const getCustomerOrders = async (userId) => {
-  const orders = await Order.find({
-    user: userId,
-  })
-    .select(
-      '_id orderStatus total createdAt shipping payment'
-    )
-    .sort({
-      createdAt: -1,
-    })
-    .limit(5)
+  const orders = await Order.find({ user: userId })
+    .sort({ createdAt: -1 })
+    .limit(20)
     .lean();
 
-  return orders.map((order) => ({
-    orderId: String(order._id),
-
-    status: order.orderStatus || 'pending',
-
-    total: order.total,
-
-    orderDate: order.createdAt,
-
-    courierName:
-      order.shipping?.courierName || '',
-
-    trackingUrl:
-      order.shipping?.trackingUrl || '',
-
-    estimatedDelivery:
-      order.shipping?.estimatedDelivery || '',
-  }));
+  return orders.map(mapOrder);
 };
 
+// =============================================
+// READY-MADE REPLIES (instant, no AI call)
+// =============================================
+
+const supportLine = (lang) =>
+  L(
+    lang,
+    `Need help? Call ${SUPPORT_PHONE} or email ${SUPPORT_EMAIL} (Mon to Sat).`,
+    `Madad chahiye? ${SUPPORT_PHONE} par call karein ya ${SUPPORT_EMAIL} par email karein (Mon se Sat).`
+  );
+
+const loginPrompt = (lang, what) =>
+  L(
+    lang,
+    `Please login first at /login. As soon as you are logged in, I will show ${what} instantly.`,
+    `Pehle /login par login karein. Login hote hi main aapke ${what} turant dikha dunga.`
+  );
+
+const describeItems = (items, lang) =>
+  items
+    .map((item) => {
+      const options = [item.size, item.color].filter(Boolean).join(', ');
+      const price = item.price !== null ? ` - ${formatMoney(item.price)}` : '';
+      return `${item.name}${options ? ` (${options})` : ''} x${item.quantity}${price}`;
+    })
+    .join('\n   ');
+
+const orderBlock = (order, lang, full) => {
+  const lines = [
+    `${L(lang, 'Order', 'Order')} #${order.shortId}`,
+    `${L(lang, 'Status', 'Status')}: ${titleCase(order.status)}`,
+    order.orderDate ? `${L(lang, 'Placed on', 'Order date')}: ${formatDate(order.orderDate)}` : '',
+    order.total !== null ? `${L(lang, 'Total', 'Total')}: ${formatMoney(order.total)}` : '',
+  ];
+
+  if (order.items.length) {
+    lines.push(
+      full
+        ? `${L(lang, 'Items', 'Items')}:\n   ${describeItems(order.items, lang)}`
+        : `${L(lang, 'Items', 'Items')}: ${order.items
+            .slice(0, 3)
+            .map((item) => `${item.name} x${item.quantity}`)
+            .join(', ')}${order.items.length > 3 ? ` +${order.items.length - 3}` : ''}`
+    );
+  }
+
+  if (full) {
+    const payment = [order.paymentMethod, order.paymentStatus ? `(${titleCase(order.paymentStatus)})` : '']
+      .filter(Boolean)
+      .join(' ');
+
+    lines.push(
+      payment ? `${L(lang, 'Payment', 'Payment')}: ${payment}` : '',
+      order.address ? `${L(lang, 'Delivery address', 'Delivery address')}: ${order.address}` : '',
+      order.courierName ? `${L(lang, 'Courier', 'Courier')}: ${order.courierName}` : '',
+      order.trackingNumber ? `${L(lang, 'Tracking number', 'Tracking number')}: ${order.trackingNumber}` : '',
+      order.trackingUrl ? `${L(lang, 'Track here', 'Yahan track karein')}: ${order.trackingUrl}` : '',
+      order.deliveredAt
+        ? `${L(lang, 'Delivered on', 'Delivered on')}: ${formatDate(order.deliveredAt)}`
+        : '',
+      order.cancelledAt
+        ? `${L(lang, 'Cancelled on', 'Cancelled on')}: ${formatDate(order.cancelledAt)}`
+        : '',
+      order.refundStatus
+        ? `${L(lang, 'Refund status', 'Refund status')}: ${titleCase(order.refundStatus)}${
+            order.refundAmount !== null ? ` (${formatMoney(order.refundAmount)})` : ''
+          }`
+        : '',
+      order.estimatedDelivery
+        ? `${L(lang, 'Expected delivery', 'Expected delivery')}: ${formatDate(order.estimatedDelivery)}`
+        : ''
+    );
+  }
+
+  return lines.filter(Boolean).join('\n');
+};
+
+const buildOrderReply = ({ lang, isLoggedIn, orders, orderRef, failed }) => {
+  if (!isLoggedIn) return loginPrompt(lang, L(lang, 'your orders', 'orders'));
+
+  if (failed) {
+    return L(
+      lang,
+      `I could not load your orders just now. Please try again in a moment. ${supportLine(lang)}`,
+      `Abhi aapke orders load nahi ho paaye. Thodi der baad dobara try karein. ${supportLine(lang)}`
+    );
+  }
+
+  if (!orders.length) {
+    return L(
+      lang,
+      `I could not find any order in your account yet. Browse /shop to place your first order. ${supportLine(lang)}`,
+      `Aapke account mein abhi tak koi order nahi mila. Pehla order karne ke liye /shop dekhein. ${supportLine(lang)}`
+    );
+  }
+
+  const matched = orderRef
+    ? orders.find((order) => order.orderId === orderRef || order.orderId.endsWith(orderRef))
+    : null;
+
+  if (matched) {
+    return `${L(lang, 'Here are the full details of your order:', 'Ye rahi aapke order ki poori details:')}\n\n${orderBlock(matched, lang, true)}\n\n${supportLine(lang)}`;
+  }
+
+  const intro = orderRef
+    ? L(
+        lang,
+        'I could not find that exact order ID in your account, so here are your latest orders:',
+        'Ye order ID aapke account mein nahi mili, isliye ye rahe aapke latest orders:'
+      )
+    : L(
+        lang,
+        `Here ${orders.length === 1 ? 'is your order' : `are your latest ${Math.min(orders.length, 5)} orders`}:`,
+        `Ye rahe aapke latest ${Math.min(orders.length, 5)} order(s):`
+      );
+
+  const shown = orders.slice(0, 5);
+  const full = shown.length === 1;
+
+  const blocks = shown.map((order) => orderBlock(order, lang, full)).join('\n\n');
+
+  const hint =
+    shown.length > 1
+      ? `\n\n${L(
+          lang,
+          'Send me an order number (for example #' + shown[0].shortId + ') and I will show its full details, address and tracking.',
+          'Kisi bhi order ki poori details, address aur tracking ke liye order number bhejein (jaise #' + shown[0].shortId + ').'
+        )}`
+      : '';
+
+  return `${intro}\n\n${blocks}${hint}\n\n${supportLine(lang)}`;
+};
+
+const buildAccountReply = ({ lang, isLoggedIn, account }) => {
+  if (!isLoggedIn || !account) return loginPrompt(lang, L(lang, 'your account details', 'account details'));
+
+  const lines = [
+    L(lang, 'Here are your account details:', 'Ye rahi aapke account ki details:'),
+    '',
+    account.name ? `${L(lang, 'Name', 'Naam')}: ${account.name}` : '',
+    account.phone ? `${L(lang, 'Mobile', 'Mobile')}: ${account.phone}` : '',
+    account.email ? `${L(lang, 'Email', 'Email')}: ${account.email}` : '',
+  ];
+
+  if (account.addresses.length) {
+    lines.push('', `${L(lang, 'Saved addresses', 'Saved addresses')}:`);
+
+    account.addresses.forEach((address, index) => {
+      const tag = address.isDefault ? L(lang, ' (default)', ' (default)') : '';
+      lines.push(
+        `${index + 1}. ${[address.label, address.text, address.phone].filter(Boolean).join(' | ')}${tag}`
+      );
+    });
+  } else {
+    lines.push(
+      '',
+      L(
+        lang,
+        'No saved address yet. You can add one from /account.',
+        'Abhi koi saved address nahi hai. /account se add kar sakte hain.'
+      )
+    );
+  }
+
+  return lines.filter((line, index, all) => line !== '' || all[index - 1] !== '').join('\n');
+};
+
+const buildCategoryReply = ({ lang, categories, subcategories }) => {
+  if (!categories.length) {
+    return L(
+      lang,
+      'Categories are being updated right now. Please browse /shop to see everything.',
+      'Categories abhi update ho rahi hain. Sab kuch dekhne ke liye /shop kholein.'
+    );
+  }
+
+  const names = categories.map((item) => item.name).join(', ');
+
+  return L(
+    lang,
+    `We have these categories: ${names}.${subcategories.length ? ' Subcategories are listed below too.' : ''} Tap any one to see its products.`,
+    `Hamare paas ye categories hain: ${names}.${subcategories.length ? ' Subcategories bhi neeche di gayi hain.' : ''} Products dekhne ke liye kisi par tap karein.`
+  );
+};
+
+const POLICY_ANSWERS = {
+  shipping: {
+    en: `Shipping: orders are processed in 1-3 business days. Estimated delivery is 4-8 business days after dispatch. Remote locations may take longer, and the exact time depends on the courier and your PIN code. You can follow your order from /account.`,
+    hl: `Shipping: order 1-3 business days mein process hota hai. Dispatch ke baad delivery lagbhag 4-8 business days mein hoti hai. Door-door ke areas mein zyada time lag sakta hai, aur exact time courier aur PIN code par depend karta hai. Order ko /account se track kar sakte hain.`,
+  },
+  returns: {
+    en: `Our standard policy is No Return / No Refund. If a product is damaged, defective or incorrect, send your order details and photographs to ${SUPPORT_EMAIL} or call ${SUPPORT_PHONE}. Such cases are reviewed as per applicable consumer laws.`,
+    hl: `Hamari standard policy No Return / No Refund hai. Agar product damaged, defective ya galat aaya ho to order details aur photos ${SUPPORT_EMAIL} par bhejein ya ${SUPPORT_PHONE} par call karein. Aise cases applicable consumer laws ke hisaab se review kiye jaate hain.`,
+  },
+  payment: {
+    en: `You can pay with Cash on Delivery or online through Razorpay. Choose your option on the /checkout page. I will never ask for your OTP, CVV, card number or UPI PIN.`,
+    hl: `Aap Cash on Delivery ya Razorpay se online payment kar sakte hain. Option /checkout page par chunein. Main kabhi OTP, CVV, card number ya UPI PIN nahi maangta.`,
+  },
+  contact: {
+    en: `You can reach us at ${SUPPORT_PHONE} or ${SUPPORT_EMAIL}, Monday to Saturday. The contact page is /contact.`,
+    hl: `Aap humse ${SUPPORT_PHONE} ya ${SUPPORT_EMAIL} par Monday se Saturday sampark kar sakte hain. Contact page: /contact.`,
+  },
+  howToOrder: {
+    en: `To order: browse /shop or use search, open a product, choose the available options, add it to your cart, then go to /checkout and pay by COD or Razorpay. Tell me what you are looking for and I will show products right here.`,
+    hl: `Order karne ke liye: /shop dekhein ya search karein, product kholein, available options chunein, cart mein add karein, phir /checkout par COD ya Razorpay se payment karein. Aap bataiye kya chahiye, main yahin products dikha deta hoon.`,
+  },
+  account: {
+    en: `Signup: enter your full name and Indian mobile number, verify the OTP, or continue with Google (/signup). Login: use your registered mobile number with OTP, or Google (/login).`,
+    hl: `Signup: apna full name aur Indian mobile number daalein, OTP verify karein, ya Google se continue karein (/signup). Login: registered mobile number se OTP ya Google se login karein (/login).`,
+  },
+};
+
+const buildPolicyReply = (topics, lang) => {
+  const key = lang === 'hl' ? 'hl' : 'en';
+  return topics.slice(0, 3).map((topic) => POLICY_ANSWERS[topic][key]).join('\n\n');
+};
+
+const buildWelcomeReply = (lang) =>
+  L(
+    lang,
+    'Welcome to APNA MENS WEAR! I can show you products and prices, explore categories, track your orders, show your account details and answer questions about delivery, payment and returns. What would you like to see?',
+    'APNA MENS WEAR mein aapka swagat hai! Main products aur prices dikha sakta hoon, categories dikha sakta hoon, aapke orders track kar sakta hoon, account details dikha sakta hoon aur delivery, payment aur return ke sawaalon ka jawab de sakta hoon. Aap kya dekhna chahenge?'
+  );
+
+const buildThanksReply = (lang) =>
+  L(
+    lang,
+    'You are welcome! If you need anything else — products, sizes or order help — just tell me.',
+    'Aapka swagat hai! Agar kuch aur chahiye — products, sizes ya order help — bas bata dijiye.'
+  );
+
+const buildByeReply = (lang) =>
+  L(
+    lang,
+    'Thanks for visiting APNA MENS WEAR. See you again soon!',
+    'APNA MENS WEAR visit karne ke liye shukriya. Phir milenge!'
+  );
+
+const buildProductFallbackReply = ({ lang, products, notes }) => {
+  if (!products.length) {
+    return L(
+      lang,
+      `I could not load products right now. Please open /shop to browse everything. ${supportLine(lang)}`,
+      `Abhi products load nahi ho paaye. Sab kuch dekhne ke liye /shop kholein. ${supportLine(lang)}`
+    );
+  }
+
+  const noteText = {
+    close_matches: L(lang, 'I could not find an exact match, so these are the closest options.', 'Exact match nahi mila, isliye ye sabse milte-julte options hain.'),
+    colour_relaxed: L(lang, 'That exact colour is not available, so here are similar products in other colours.', 'Ye exact colour available nahi hai, isliye dusre colours ke milte-julte products dikha raha hoon.'),
+    price_relaxed: L(lang, 'Nothing matched your price range exactly, so I am showing the closest options, cheapest first.', 'Aapke price range mein exact match nahi mila, isliye sabse paas ke options sabse sasta pehle dikha raha hoon.'),
+    stock_relaxed: L(lang, 'Some options are currently out of stock, so I am showing nearby matches too.', 'Kuch options abhi out of stock hain, isliye aas-paas ke matches bhi dikha raha hoon.'),
+    category_only: L(lang, 'Here are products from that category.', 'Ye us category ke products hain.'),
+    showcase: L(lang, 'Here are some popular products you may like.', 'Ye kuch popular products hain jo aapko pasand aa sakte hain.'),
+    empty_catalogue: L(lang, 'The catalogue is being updated right now.', 'Catalogue abhi update ho raha hai.'),
+  }[notes[0]];
+
+  return `${noteText ? `${noteText} ` : ''}${L(
+    lang,
+    `I found ${products.length} product(s). They are shown as cards below. Tap View details to see everything.`,
+    `Mujhe ${products.length} product(s) mile. Neeche cards mein dikhaye gaye hain. Poori details ke liye View details dabayein.`
+  )}`;
+};
 
 // =============================================
-// GENERATE AI REPLY
+// AI REPLY (products and general questions)
 // =============================================
 
-const generateShoppingReply = async ({
-  message,
-  history,
-  products,
-  categories,
-  subcategories,
-  orders,
-}) => {
+const compactProduct = (product) => ({
+  name: product.name,
+  price: product.price,
+  originalPrice: product.originalPrice,
+  brand: product.brand,
+  category: product.category,
+  subcategory: product.subcategory,
+  colors: product.colors.map((color) => color.name),
+  sizes: (product.sizes || []).map((size) => str(size)),
+  stock: product.stock,
+  rating: product.rating,
+});
+
+const generateShoppingReply = async ({ message, history, products, notes, lang }) => {
   const context = {
     websiteKnowledge: WEBSITE_KNOWLEDGE,
-    categories,
-    subcategories,
-    products,
-    customerOrders: orders,
+    products: products.map(compactProduct),
+    searchNotes: notes,
   };
 
   try {
-    const response = await ai.models.generateContent({
-      model: MODEL,
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model: MODEL,
 
-      contents: [
-        ...history,
-
-        {
-          role: 'user',
-
-          parts: [
-            {
-              text: `
+        contents: [
+          ...history,
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `
 Customer message:
 ${message}
+
+Reply language: ${lang === 'hl' ? 'the same language as the customer (Hindi / Hinglish)' : 'English'}
 
 Verified backend information:
 ${JSON.stringify(context)}
 
 Instructions:
-
-1. Reply in customer's language.
-2. Use only verified information.
-3. Recommend products from supplied products only.
-4. Never invent prices, stock, sizes or colours.
-5. Mention that matching products are displayed as cards.
-6. For order tracking use supplied customerOrders only.
-7. Never reveal another customer's information.
-8. Never invent delivery dates.
-9. Follow supplied policies.
-10. Redirect unrelated questions politely.
-11. Keep the response short and helpful.
+1. Answer exactly what the customer asked, directly and quickly.
+2. Use only the verified information for products, prices, stock, sizes and colours.
+3. If products are supplied, say they are shown as cards below and highlight 1 or 2 useful points.
+4. searchNotes tells you what was relaxed (close_matches, colour_relaxed, price_relaxed,
+   stock_relaxed, category_only, showcase, empty_catalogue). Explain this in one friendly
+   sentence, never as a refusal.
+5. Never invent anything. If a detail is missing, say what is missing and offer the support contact.
+6. Never refuse. Keep it short.
 `,
-            },
-          ],
-        },
-      ],
+              },
+            ],
+          },
+        ],
 
-      config: {
-        systemInstruction: SYSTEM_INSTRUCTION,
-        temperature: 0.3,
-        maxOutputTokens: 700,
-      },
-    });
+        config: {
+          systemInstruction: SYSTEM_INSTRUCTION,
+          temperature: 0.3,
+          maxOutputTokens: 700,
+        },
+      }),
+      REPLY_TIMEOUT_MS
+    );
 
     return response.text?.trim() || '';
-
   } catch (error) {
-    console.error('APNA AI Reply Error:', error);
-
+    console.error('APNA AI Reply Error:', error.message || error);
     return '';
   }
 };
 
-
 // =============================================
-// FALLBACK REPLY
+// SUGGESTIONS (quick replies for UI)
 // =============================================
 
-const getFallbackReply = ({
-  filters,
-  products,
-  categories,
-  orders,
-  isLoggedIn,
-}) => {
+const buildSuggestions = (filters, products, categories, lang) => {
+  if (filters.isProductSearch && products.length) {
+    return L(
+      lang,
+      ['Show more', 'Sort by price low to high', 'Only in-stock items', 'Best sellers'],
+      ['Aur dikhao', 'Price low to high', 'Sirf in-stock', 'Best sellers']
+    );
+  }
+
   if (filters.isOrderTracking) {
-    if (!isLoggedIn) {
-      return 'Please login to your APNA MENS WEAR account to check your personal order details.';
-    }
-
-    if (!orders.length) {
-      return 'I could not find any order in your account.';
-    }
-
-    return `I found ${orders.length} order(s) in your account. Please check the order details below.`;
+    return L(
+      lang,
+      ['Show my last order', 'Return policy', 'Contact support'],
+      ['Mera last order dikhao', 'Return policy', 'Support se baat karein']
+    );
   }
 
-  if (filters.isCategoryRequest) {
-    if (!categories.length) {
-      return 'No active categories are available right now.';
-    }
-
-    return 'Here are the available categories at APNA MENS WEAR.';
+  if (filters.isCategoryRequest && categories.length) {
+    return categories.slice(0, 4).map((c) => c.name);
   }
 
-  if (filters.isProductSearch) {
-    if (!products.length) {
-      return 'Sorry, I could not find matching products. Please try another product name, category or price range.';
-    }
-
-    return `I found ${products.length} matching product(s) for you. Here are the products available at APNA MENS WEAR. Click View Full Details to see complete product information.`;
-  }
-
-  return 'Welcome to APNA MENS WEAR! I can help you find products, check prices, explore categories, understand delivery and get website support. What would you like to know?';
+  return L(
+    lang,
+    ['Show best sellers', 'New arrivals', 'Track my order', 'Contact support'],
+    ['Best sellers dikhao', 'New arrivals', 'Order track karein', 'Support se baat karein']
+  );
 };
 
+// =============================================
+// HISTORY SANITIZER
+// =============================================
+
+const sanitizeHistory = (history) => {
+  if (!Array.isArray(history)) return [];
+
+  const cleaned = history
+    .filter(
+      (item) =>
+        item &&
+        ['user', 'model'].includes(item.role) &&
+        typeof item.text === 'string' &&
+        item.text.trim().length > 0
+    )
+    .slice(-MAX_HISTORY_ITEMS)
+    .map((item) => ({
+      role: item.role,
+      parts: [{ text: truncate(item.text, MAX_HISTORY_TEXT) }],
+    }));
+
+  // Merge consecutive same-role messages (Gemini prefers alternation)
+  const merged = [];
+  for (const item of cleaned) {
+    const last = merged[merged.length - 1];
+    if (last && last.role === item.role) {
+      last.parts.push(...item.parts);
+    } else {
+      merged.push({ ...item, parts: [...item.parts] });
+    }
+  }
+
+  // Must start with user
+  while (merged.length && merged[0].role === 'model') merged.shift();
+
+  return merged;
+};
 
 // =============================================
 // MAIN CHAT CONTROLLER
 // =============================================
 
 export const chatWithAI = async (req, res) => {
+  const requestId = new mongoose.Types.ObjectId().toString().slice(-8);
+
   try {
     const { message, history = [] } = req.body || {};
 
-    if (
-      typeof message !== 'string' ||
-      !message.trim()
-    ) {
+    if (typeof message !== 'string' || !message.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Please enter a message.',
       });
     }
 
-    if (message.length > 2000) {
+    if (message.length > MAX_MESSAGE_LENGTH) {
       return res.status(400).json({
         success: false,
-        message: 'Message is too long.',
+        message: `Message is too long. Please keep it under ${MAX_MESSAGE_LENGTH} characters.`,
       });
     }
 
+    const trimmed = message.trim();
+    const safeHistory = sanitizeHistory(history);
 
-    // SAFE HISTORY
+    // CATEGORY DATA (cached) AND INSTANT ANALYSIS
+    const [categories, subcategories] = await Promise.all([
+      getCategories(),
+      getSubcategories(),
+    ]);
 
-    const safeHistory = Array.isArray(history)
-      ? history
-          .filter(
-            (item) =>
-              ['user', 'model'].includes(item.role) &&
-              typeof item.text === 'string'
-          )
-          .slice(-10)
-          .map((item) => ({
-            role: item.role,
-            parts: [
-              {
-                text: item.text.slice(0, 2000),
-              },
-            ],
-          }))
-      : [];
+    let filters = analyseMessage(trimmed, categories, subcategories);
 
+    // only ask the AI when the rules are not sure what the customer wants
+    if (!filters.confident) {
+      const aiIntent = await extractIntentWithAI(trimmed, categories, subcategories);
+      filters = mergeAiIntent(filters, aiIntent, categories, subcategories);
+    }
 
-    // DATABASE DATA
+    const lang = filters.lang;
 
-    const categories = await getCategories();
-
-    const subcategories = await getSubcategories();
-
-
-    // INTENT
-
-    const filters = await extractCustomerIntent(
-      message.trim(),
-      categories,
-      subcategories
+    const isLoggedIn = Boolean(
+      req.user && (!req.user.role || req.user.role === 'customer')
     );
 
+    // FETCH EVERYTHING THE CUSTOMER NEEDS IN PARALLEL
+    const ctx = { categories, subcategories };
 
-    // CATEGORY SEARCH FROM MESSAGE
+    const [searchResult, orderResult] = await Promise.all([
+      filters.isProductSearch
+        ? searchProducts(filters, ctx).catch((error) => {
+            console.error(`[${requestId}] APNA AI Product Search Error:`, error);
+            return { products: [], notes: [] };
+          })
+        : { products: [], notes: [] },
 
-    if (!filters.category) {
-      const matchedCategory = categories.find((category) =>
-        message.toLowerCase().includes(
-          category.name.toLowerCase()
-        )
-      );
+      filters.isOrderTracking && isLoggedIn
+        ? getCustomerOrders(req.user._id)
+            .then((orders) => ({ orders, failed: false }))
+            .catch((error) => {
+              console.error(`[${requestId}] APNA AI Order Error:`, error);
+              return { orders: [], failed: true };
+            })
+        : { orders: [], failed: false },
+    ]);
 
-      if (matchedCategory) {
-        filters.category = matchedCategory.name;
-        filters.isProductSearch = true;
-      }
-    }
+    const { products, notes } = searchResult;
 
-
-    if (!filters.subcategory) {
-      const matchedSubcategory = subcategories.find((item) =>
-        message.toLowerCase().includes(
-          item.name.toLowerCase()
-        )
-      );
-
-      if (matchedSubcategory) {
-        filters.subcategory = matchedSubcategory.name;
-        filters.isProductSearch = true;
-      }
-    }
-
-
-    // PRODUCTS
-
-    let products = [];
-
-    if (filters.isProductSearch) {
-      products = await searchProducts(filters);
-    }
-
-
-    // CATEGORY RESULTS
-
-    const categoryResults =
-      filters.isCategoryRequest
-        ? categories
-        : [];
-
-
-    // ORDER TRACKING
-
-    let customerOrders = [];
-
-    const isLoggedIn =
-      Boolean(req.user && req.user.role === 'customer');
+    // ORDERS TO SHOW
+    let shownOrders = [];
 
     if (filters.isOrderTracking && isLoggedIn) {
-      customerOrders = await getCustomerOrders(
-        req.user._id
-      );
+      const matched = filters.orderRef
+        ? orderResult.orders.find(
+            (order) =>
+              order.orderId === filters.orderRef ||
+              order.orderId.endsWith(filters.orderRef)
+          )
+        : null;
+
+      shownOrders = matched
+        ? [matched]
+        : orderResult.orders.slice(0, filters.wantsAll ? 10 : 5);
     }
 
+    // ACCOUNT
+    const account =
+      filters.isAccountRequest && isLoggedIn ? getCustomerAccount(req.user) : null;
 
-    // AI REPLY
+    // BUILD THE REPLY
+    let reply = '';
 
-    let reply = await generateShoppingReply({
-      message: message.trim(),
-      history: safeHistory,
-      products,
-      categories: categoryResults,
-      subcategories: filters.isCategoryRequest
-        ? subcategories
-        : [],
-      orders: customerOrders,
-    });
-
-
-    // FALLBACK IF GEMINI FAILS
-
-    if (!reply) {
-      reply = getFallbackReply({
-        filters,
-        products,
-        categories: categoryResults,
-        orders: customerOrders,
+    if (filters.isOrderTracking) {
+      reply = buildOrderReply({
+        lang,
         isLoggedIn,
+        orders: shownOrders.length ? shownOrders : orderResult.orders,
+        orderRef: filters.orderRef,
+        failed: orderResult.failed,
       });
+    } else if (filters.isAccountRequest) {
+      reply = buildAccountReply({ lang, isLoggedIn, account });
+    } else if (filters.isCategoryRequest && !filters.isProductSearch) {
+      reply = buildCategoryReply({ lang, categories, subcategories });
+    } else if (filters.isGreeting) {
+      reply = buildWelcomeReply(lang);
+    } else if (filters.isThanks) {
+      reply = buildThanksReply(lang);
+    } else if (filters.isBye) {
+      reply = buildByeReply(lang);
+    } else if (!filters.isProductSearch && filters.policyTopics.length) {
+      reply = buildPolicyReply(filters.policyTopics, lang);
+    } else {
+      reply = await generateShoppingReply({
+        message: trimmed,
+        history: safeHistory,
+        products,
+        notes,
+        lang,
+      });
+
+      if (!reply) {
+        reply = filters.isProductSearch
+          ? buildProductFallbackReply({ lang, products, notes })
+          : buildWelcomeReply(lang);
+      }
     }
 
+    const showCategories =
+      filters.isCategoryRequest || (filters.isProductSearch && products.length === 0);
+
+    const intent = filters.isOrderTracking
+      ? 'order_tracking'
+      : filters.isAccountRequest
+        ? 'account'
+        : filters.isCategoryRequest
+          ? 'category'
+          : filters.isProductSearch
+            ? 'product_search'
+            : filters.isGreeting
+              ? 'greeting'
+              : filters.isThanks
+                ? 'thanks'
+                : filters.isBye
+                  ? 'bye'
+                  : filters.policyTopics.length
+                    ? 'policy'
+                    : 'general';
 
     return res.status(200).json({
       success: true,
-
+      requestId,
       reply,
-
+      intent,
+      lang,
       products,
-
-      categories: categoryResults,
-
-      subcategories: filters.isCategoryRequest
-        ? subcategories
-        : [],
-
-      orders: customerOrders,
+      categories: showCategories ? categories : [],
+      subcategories: filters.isCategoryRequest ? subcategories : [],
+      orders: shownOrders,
+      account,
+      suggestions: buildSuggestions(filters, products, categories, lang),
     });
-
   } catch (error) {
-    console.error('APNA AI CONTROLLER ERROR:', error);
+    console.error(`[${requestId}] APNA AI CONTROLLER ERROR:`, error);
 
     return res.status(500).json({
       success: false,
-      message: 'Sorry, I’m having trouble responding right now. Please try again in a moment.',
+      requestId,
+      message:
+        'Sorry, I’m having trouble responding right now. Please try again in a moment.',
     });
   }
 };
