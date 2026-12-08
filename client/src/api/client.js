@@ -1,6 +1,17 @@
-const BASE = String(import.meta.env.VITE_API_URL || '')
+// =============================================
+// API CONFIGURATION
+// =============================================
+
+const BASE = String(
+  import.meta.env.VITE_API_URL || ''
+)
   .trim()
   .replace(/\/+$/, '');
+
+
+// =============================================
+// GET API BASE URL
+// =============================================
 
 function getApiBase() {
   if (!BASE) {
@@ -12,8 +23,16 @@ function getApiBase() {
   return BASE;
 }
 
+
+// =============================================
 // GET SAVED AUTH TOKEN
+// =============================================
+
 export function getAuthToken() {
+  if (typeof localStorage === 'undefined') {
+    return '';
+  }
+
   return (
     localStorage.getItem('token') ||
     localStorage.getItem('authToken') ||
@@ -21,22 +40,40 @@ export function getAuthToken() {
   );
 }
 
+
+// =============================================
 // GET SAVED CUSTOMER
+// =============================================
+
 export function getSavedUser() {
+  if (typeof localStorage === 'undefined') {
+    return null;
+  }
+
   try {
     const user = localStorage.getItem('user');
+
     return user ? JSON.parse(user) : null;
+
   } catch {
     return null;
   }
 }
 
+
+// =============================================
 // CHECK LOGIN STATUS
+// =============================================
+
 export function isAuthenticated() {
   return Boolean(getAuthToken());
 }
 
+
+// =============================================
 // SAVE LOGIN SESSION
+// =============================================
+
 export function saveAuthSession(data) {
   if (!data?.token) {
     throw new Error(
@@ -44,10 +81,14 @@ export function saveAuthSession(data) {
     );
   }
 
-  localStorage.setItem('token', data.token);
+  localStorage.setItem(
+    'token',
+    data.token
+  );
 
-  // Remove the old token key
+  // Remove old token key
   localStorage.removeItem('authToken');
+
 
   if (data.user) {
     localStorage.setItem(
@@ -55,6 +96,7 @@ export function saveAuthSession(data) {
       JSON.stringify(data.user)
     );
   }
+
 
   window.dispatchEvent(
     new CustomEvent('auth-changed', {
@@ -66,11 +108,18 @@ export function saveAuthSession(data) {
   );
 }
 
+
+// =============================================
 // CLEAR LOGIN SESSION
+// =============================================
+
 export function clearAuthSession() {
   localStorage.removeItem('token');
+
   localStorage.removeItem('authToken');
+
   localStorage.removeItem('user');
+
 
   window.dispatchEvent(
     new CustomEvent('auth-changed', {
@@ -82,7 +131,37 @@ export function clearAuthSession() {
   );
 }
 
+
+// =============================================
+// NORMALIZE API PATH
+// =============================================
+
+function normalizeApiPath(path, API_BASE) {
+  const normalizedPath = String(path || '').startsWith('/')
+    ? String(path)
+    : `/${path}`;
+
+
+  // Avoid duplicate /api prefix
+
+  const baseEndsWithApi = /\/api$/i.test(API_BASE);
+
+  const pathStartsWithApi =
+    /^\/api(?:\/|$)/i.test(normalizedPath);
+
+
+  if (baseEndsWithApi && pathStartsWithApi) {
+    return normalizedPath.replace(/^\/api/i, '');
+  }
+
+  return normalizedPath;
+}
+
+
+// =============================================
 // API REQUEST FUNCTION
+// =============================================
+
 export async function api(
   path,
   {
@@ -90,73 +169,154 @@ export async function api(
     body,
     token,
     headers: customHeaders = {},
+    credentials = 'include',
+    signal,
   } = {}
 ) {
+
   const API_BASE = getApiBase();
 
-  const normalizedPath = path.startsWith('/')
-    ? path
-    : `/${path}`;
+  const finalPath = normalizeApiPath(
+    path,
+    API_BASE
+  );
 
-  // Remove duplicate /api prefix when API_BASE already ends in /api
-  const baseEndsWithApi = /\/api$/i.test(API_BASE);
-  const pathStartsWithApi = /^\/api(?:\/|$)/i.test(normalizedPath);
 
-  const finalPath =
-    baseEndsWithApi && pathStartsWithApi
-      ? normalizedPath.replace(/^\/api/i, '')
-      : normalizedPath;
+  // =============================================
+  // REQUEST BODY
+  // =============================================
 
   const isFormData =
     typeof FormData !== 'undefined' &&
     body instanceof FormData;
 
-  const authToken = token || getAuthToken();
+
+  const isBlob =
+    typeof Blob !== 'undefined' &&
+    body instanceof Blob;
+
+
+  // =============================================
+  // AUTHENTICATION
+  // =============================================
+
+  const authToken =
+    token !== undefined
+      ? token
+      : getAuthToken();
+
+
+  // =============================================
+  // HEADERS
+  // =============================================
 
   const headers = {
-    ...(body !== undefined && !isFormData
-      ? { 'Content-Type': 'application/json' }
+
+    ...(body !== undefined &&
+    !isFormData &&
+    !isBlob
+      ? {
+          'Content-Type': 'application/json',
+        }
       : {}),
 
     ...(authToken
-      ? { Authorization: `Bearer ${authToken}` }
+      ? {
+          Authorization: `Bearer ${authToken}`,
+        }
       : {}),
 
     ...customHeaders,
+
   };
+
+
+  // =============================================
+  // FETCH REQUEST
+  // =============================================
 
   let response;
 
   try {
+
     response = await fetch(
       `${API_BASE}${finalPath}`,
       {
-        method,
-        credentials: 'include',
+        method: method.toUpperCase(),
+
+        credentials,
+
         headers,
+
+        signal,
 
         body:
           body !== undefined
-            ? isFormData
+            ? isFormData || isBlob
               ? body
               : JSON.stringify(body)
             : undefined,
       }
     );
-  } catch {
+
+  } catch (error) {
+
+    // Preserve intentional request cancellation
+
+    if (error.name === 'AbortError') {
+      throw error;
+    }
+
+    console.error(
+      'API Network Error:',
+      error
+    );
+
     throw new Error(
       'Unable to connect to the server. Please try again.'
     );
   }
 
-  const data = await response.json().catch(() => ({}));
+
+  // =============================================
+  // RESPONSE PARSING
+  // =============================================
+
+  const contentType =
+    response.headers.get('content-type') || '';
+
+  let data = {};
+
+
+  try {
+
+    if (contentType.includes('application/json')) {
+      data = await response.json();
+    } else {
+      const text = await response.text();
+
+      data = {
+        message: text,
+      };
+    }
+
+  } catch {
+    data = {};
+  }
+
+
+  // =============================================
+  // ERROR HANDLING
+  // =============================================
 
   if (!response.ok) {
+
     if (response.status === 401) {
       console.warn(
         `Authentication required for ${finalPath}`
       );
     }
+
 
     const error = new Error(
       data.message ||
@@ -164,13 +324,27 @@ export async function api(
       `Request failed (${response.status})`
     );
 
+
     error.status = response.status;
+
     error.statusCode = response.status;
+
+    error.data = data;
 
     throw error;
   }
 
+
+  // =============================================
+  // SUCCESS RESPONSE
+  // =============================================
+
   return data;
 }
+
+
+// =============================================
+// EXPORT DEFAULT
+// =============================================
 
 export default api;

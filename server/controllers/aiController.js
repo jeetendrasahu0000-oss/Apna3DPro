@@ -1,24 +1,56 @@
-
 import ai from '../config/gemini.js';
 
 import Product from '../models/Product.js';
 import Category from '../models/Category.js';
 import Subcategory from '../models/Subcategory.js';
+import Order from '../models/Order.js';
 
 const MODEL = 'gemini-3.5-flash-lite';
 
 const SYSTEM_INSTRUCTION = `
-You are APNA AI, the official shopping assistant of APNA MENS WEAR.
+You are APNA AI, the official AI shopping and customer support
+assistant of APNA MENS WEAR.
 
-Rules:
-- Speak in Hindi, Hinglish or English according to the customer.
-- Be friendly and concise.
-- Help customers discover men's fashion products.
-- Use only verified information provided by the backend.
-- Never invent product names, prices, sizes, colours or stock.
-- Never invent order information.
-- If no matching products are available, clearly say so.
-- Never ask for passwords, OTPs or card details.
+YOUR RESPONSIBILITIES:
+- Help customers shop on APNA MENS WEAR.
+- Help customers understand the website.
+- Help with products, categories, prices, sizes and colours.
+- Explain registration, login, checkout and payment.
+- Explain shipping, delivery and tracking.
+- Explain return and refund policies.
+- Answer APNA MENS WEAR related questions only.
+
+LANGUAGE:
+- If customer speaks English, reply in English.
+- If customer speaks Hindi, reply in Hindi.
+- If customer speaks Hinglish, reply in natural Hinglish.
+- Do not force one language on every customer.
+
+IMPORTANT RULES:
+- Only use verified information supplied by backend.
+- Never invent product names or prices.
+- Never invent product availability or stock.
+- Never invent category or subcategory names.
+- Never invent order details.
+- Never invent phone numbers, email addresses or contact details.
+- Never ask for password, OTP, CVV or card details.
+- Never claim an order is delivered without verified order status.
+- Never promise a delivery date.
+- Never make up a website feature.
+- If information is unavailable, clearly say so.
+- Never reveal private customer information.
+
+PRODUCT RULES:
+- Recommend only products supplied by backend.
+- Use the exact product prices supplied by backend.
+- If no products match, explain politely.
+- Do not invent sizes, colours or stock.
+
+SCOPE:
+- Only answer questions related to APNA MENS WEAR.
+- Politely redirect unrelated questions to shopping or website support.
+
+Be friendly, helpful and concise.
 `;
 
 
@@ -28,6 +60,13 @@ Rules:
 
 const escapeRegex = (value = '') => {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+};
+
+
+const safeNumber = (value) => {
+  const number = Number(value);
+
+  return Number.isFinite(number) ? number : null;
 };
 
 
@@ -46,49 +85,324 @@ const getFinalPriceExpression = () => ({
 
 
 // =============================================
-// STEP 1: EXTRACT SEARCH FILTERS USING GEMINI
+// WEBSITE KNOWLEDGE
 // =============================================
 
-const extractSearchFilters = async (message) => {
+const WEBSITE_KNOWLEDGE = `
+WEBSITE NAME:
+APNA MENS WEAR
+
+CUSTOMER WEBSITE PAGES:
+
+Home:
+/
+
+Shop:
+ /shop
+
+Search:
+ /search
+
+Product details:
+ /product/:slug
+
+Cart:
+ /cart
+
+Checkout:
+ /checkout
+
+Customer account:
+ /account
+
+Wishlist:
+ /wishlist
+
+Contact:
+ /contact
+
+Login:
+ /login
+
+Signup:
+ /signup
+
+Privacy policy:
+ /privacy-policy
+
+Terms and conditions:
+ /terms-and-conditions
+
+Return policy:
+ /return-policy
+
+Shipping policy:
+ /shipping-policy
+
+
+REGISTRATION:
+
+Customers can create an account using:
+- Full name
+- Indian mobile number
+- OTP verification
+
+Google signup is also available.
+
+After successful registration, customer is redirected
+to the account page.
+
+
+LOGIN:
+
+Customers can login using:
+- Registered mobile number
+- OTP verification
+
+Google login is also available.
+
+Never ask customers to share their OTP.
+
+
+SHOPPING:
+
+Customers can:
+- Browse products.
+- Search products.
+- View product details.
+- Select available product options.
+- Add products to cart.
+- Proceed to checkout.
+
+
+CHECKOUT:
+
+Checkout requires:
+- Delivery name
+- Mobile number
+- Full address
+- City
+- State
+- PIN code
+
+Email is optional.
+
+Shipping charges depend on delivery location and parcel weight.
+
+Shipping charges are calculated using the available shipping quote.
+
+
+PAYMENT:
+
+Available payment methods:
+- Cash on Delivery (COD)
+- Online payment through Razorpay
+
+Online payment may support payment methods offered by Razorpay.
+
+Never request card details, OTP or UPI PIN in chat.
+
+
+SHIPPING:
+
+Standard processing time:
+1–3 business days after order confirmation.
+
+Estimated delivery:
+4–8 business days after dispatch.
+
+Remote locations may take longer.
+
+Actual shipping charges and estimated delivery may vary
+according to delivery PIN code and courier availability.
+
+Tracking details are shared when available.
+
+Never guarantee a delivery date.
+
+
+RETURN AND REFUND POLICY:
+
+The website's stated standard policy is No Return / No Refund.
+
+Change of mind, size preference or colour preference
+are not standard return reasons.
+
+For damaged, defective or incorrect products,
+customers should contact support with order details
+and supporting photographs.
+
+Such cases are reviewed for appropriate resolution
+subject to applicable consumer laws.
+
+Never tell customers that applicable legal rights do not exist.
+
+
+CONTACT:
+
+Customers can use the contact form at /contact.
+
+Contact form requires:
+- Name
+- Phone
+- Subject
+- Message
+
+Available subjects include:
+- Product Enquiry
+- Bulk Order
+- Order Support
+- Other
+
+Location:
+India
+
+Working days:
+Monday to Saturday
+
+No verified public phone number or email address is available.
+Never invent contact details.
+
+
+PRIVACY:
+
+Customer information is used for order processing,
+customer support, payments, website improvement
+and fraud prevention.
+
+Never expose customer private information.
+`;
+
+
+// =============================================
+// STEP 1: GET ACTIVE CATEGORIES
+// =============================================
+
+const getCategories = async () => {
+  const categories = await Category.find({
+    isActive: true,
+  })
+    .select('name slug')
+    .sort({ name: 1 })
+    .lean();
+
+  return categories.map((category) => ({
+    _id: category._id,
+    name: category.name,
+    slug: category.slug,
+  }));
+};
+
+
+// =============================================
+// STEP 2: GET ACTIVE SUBCATEGORIES
+// =============================================
+
+const getSubcategories = async (categoryId = null) => {
+  const query = {
+    isActive: true,
+  };
+
+  if (categoryId) {
+    query.category = categoryId;
+  }
+
+  const subcategories = await Subcategory.find(query)
+    .select('name slug category')
+    .sort({ name: 1 })
+    .lean();
+
+  return subcategories.map((subcategory) => ({
+    _id: subcategory._id,
+    name: subcategory.name,
+    slug: subcategory.slug,
+  }));
+};
+
+
+// =============================================
+// STEP 3: EXTRACT CUSTOMER INTENT
+// =============================================
+
+const extractCustomerIntent = async (
+  message,
+  categories,
+  subcategories
+) => {
   const response = await ai.models.generateContent({
     model: MODEL,
 
     contents: `
-Understand this APNA MENS WEAR customer's message.
+Understand the following APNA MENS WEAR customer message.
 
-Return ONLY valid JSON:
+Return ONLY valid JSON.
+
+JSON FORMAT:
 
 {
-  "isProductSearch": true,
+  "intent": "general",
+  "isProductSearch": false,
+  "isCategoryRequest": false,
+  "isOrderTracking": false,
   "search": "",
   "category": "",
   "subcategory": "",
   "color": "",
-  "maxPrice": null,
-  "minPrice": null
+  "minPrice": null,
+  "maxPrice": null
 }
 
-Instructions:
-- isProductSearch: true when customer wants to see, find or buy products.
-- search: only product keywords, such as T-shirt, shirt, jeans, kurta.
-- Do not include colour or budget in search.
-- category: category name if mentioned.
-- subcategory: subcategory name if mentioned.
-- color: colour if mentioned.
-- maxPrice: maximum budget as a number.
-- minPrice: minimum budget as a number.
-- Use empty strings for missing text filters.
-- Use null for missing price filters.
-- Understand Hindi, Hinglish and English.
+AVAILABLE CATEGORIES:
+${JSON.stringify(categories)}
 
-Customer message:
+AVAILABLE SUBCATEGORIES:
+${JSON.stringify(subcategories)}
+
+INTENT OPTIONS:
+- product_search
+- category
+- order_tracking
+- website_support
+- general
+- unrelated
+
+RULES:
+
+1. Product search:
+When customer wants to find, see, buy or compare products.
+
+2. Category:
+When customer asks what categories or subcategories are available.
+
+3. Order tracking:
+When customer asks about their own order or delivery status.
+
+4. Website support:
+When customer asks about login, signup, cart, checkout,
+payment, shipping, returns, refunds or website usage.
+
+5. Unrelated:
+Questions unrelated to APNA MENS WEAR.
+
+PRODUCT FILTERS:
+
+- search: product keywords only.
+- category: exact available category name if identifiable.
+- subcategory: exact available subcategory name if identifiable.
+- color: requested colour.
+- minPrice: minimum budget.
+- maxPrice: maximum budget.
+
+Understand Hindi, Hinglish and English.
+
+CUSTOMER MESSAGE:
 ${message}
 `,
 
     config: {
       responseMimeType: 'application/json',
       temperature: 0,
-      maxOutputTokens: 300,
+      maxOutputTokens: 400,
     },
   });
 
@@ -96,39 +410,51 @@ ${message}
     const parsed = JSON.parse(response.text || '{}');
 
     return {
-      isProductSearch: parsed.isProductSearch === true,
+      intent: String(parsed.intent || 'general'),
+
+      isProductSearch:
+        parsed.isProductSearch === true,
+
+      isCategoryRequest:
+        parsed.isCategoryRequest === true,
+
+      isOrderTracking:
+        parsed.isOrderTracking === true,
+
       search: String(parsed.search || '').trim(),
+
       category: String(parsed.category || '').trim(),
+
       subcategory: String(parsed.subcategory || '').trim(),
+
       color: String(parsed.color || '').trim(),
 
-      maxPrice:
-        parsed.maxPrice !== null &&
-        parsed.maxPrice !== undefined &&
-        Number.isFinite(Number(parsed.maxPrice))
-          ? Number(parsed.maxPrice)
-          : null,
+      minPrice: safeNumber(parsed.minPrice),
 
-      minPrice:
-        parsed.minPrice !== null &&
-        parsed.minPrice !== undefined &&
-        Number.isFinite(Number(parsed.minPrice))
-          ? Number(parsed.minPrice)
-          : null,
+      maxPrice: safeNumber(parsed.maxPrice),
     };
 
   } catch (error) {
-    console.error('AI Filter Parsing Error:', error);
+    console.error('AI Intent Error:', error);
 
     return {
+      intent: 'general',
       isProductSearch: false,
+      isCategoryRequest: false,
+      isOrderTracking: false,
+      search: '',
+      category: '',
+      subcategory: '',
+      color: '',
+      minPrice: null,
+      maxPrice: null,
     };
   }
 };
 
 
 // =============================================
-// STEP 2: CATEGORY SEARCH
+// STEP 4: FIND CATEGORY IDS
 // =============================================
 
 const findCategoryIds = async (name) => {
@@ -136,9 +462,20 @@ const findCategoryIds = async (name) => {
 
   const categories = await Category.find({
     isActive: true,
+
     $or: [
-      { name: { $regex: escapeRegex(name), $options: 'i' } },
-      { slug: { $regex: escapeRegex(name), $options: 'i' } },
+      {
+        name: {
+          $regex: escapeRegex(name),
+          $options: 'i',
+        },
+      },
+      {
+        slug: {
+          $regex: escapeRegex(name),
+          $options: 'i',
+        },
+      },
     ],
   }).select('_id');
 
@@ -146,14 +483,29 @@ const findCategoryIds = async (name) => {
 };
 
 
+// =============================================
+// STEP 5: FIND SUBCATEGORY IDS
+// =============================================
+
 const findSubcategoryIds = async (name) => {
   if (!name) return [];
 
   const subcategories = await Subcategory.find({
     isActive: true,
+
     $or: [
-      { name: { $regex: escapeRegex(name), $options: 'i' } },
-      { slug: { $regex: escapeRegex(name), $options: 'i' } },
+      {
+        name: {
+          $regex: escapeRegex(name),
+          $options: 'i',
+        },
+      },
+      {
+        slug: {
+          $regex: escapeRegex(name),
+          $options: 'i',
+        },
+      },
     ],
   }).select('_id');
 
@@ -162,7 +514,7 @@ const findSubcategoryIds = async (name) => {
 
 
 // =============================================
-// STEP 3: SEARCH REAL PRODUCTS FROM MONGODB
+// STEP 6: SEARCH REAL PRODUCTS
 // =============================================
 
 const searchProducts = async (filters) => {
@@ -174,19 +526,21 @@ const searchProducts = async (filters) => {
     },
   ];
 
-  // PRODUCT KEYWORD SEARCH
+
+  // PRODUCT KEYWORDS
+
   if (filters.search) {
-    const normalizedSearch = filters.search
+    const words = filters.search
       .replace(/[-_]/g, ' ')
-      .trim();
-
-    const words = normalizedSearch
+      .trim()
       .split(/\s+/)
-      .filter((word) => word.length > 0);
+      .filter(Boolean);
 
-    // Each keyword must match at least one product field.
     for (const word of words) {
-      const regex = new RegExp(escapeRegex(word), 'i');
+      const regex = new RegExp(
+        escapeRegex(word),
+        'i'
+      );
 
       conditions.push({
         $or: [
@@ -200,9 +554,13 @@ const searchProducts = async (filters) => {
     }
   }
 
-  // CATEGORY FILTER
+
+  // CATEGORY
+
   if (filters.category) {
-    const categoryIds = await findCategoryIds(filters.category);
+    const categoryIds = await findCategoryIds(
+      filters.category
+    );
 
     const categoryConditions = [
       {
@@ -215,7 +573,9 @@ const searchProducts = async (filters) => {
 
     if (categoryIds.length > 0) {
       categoryConditions.push({
-        categoryId: { $in: categoryIds },
+        categoryId: {
+          $in: categoryIds,
+        },
       });
     }
 
@@ -224,52 +584,67 @@ const searchProducts = async (filters) => {
     });
   }
 
-  // SUBCATEGORY FILTER
+
+  // SUBCATEGORY
+
   if (filters.subcategory) {
     const subcategoryIds = await findSubcategoryIds(
       filters.subcategory
     );
 
-    if (subcategoryIds.length > 0) {
-      conditions.push({
-        subcategoryId: { $in: subcategoryIds },
-      });
-    } else {
-      // No matching active subcategory.
+    if (subcategoryIds.length === 0) {
       return [];
     }
+
+    conditions.push({
+      subcategoryId: {
+        $in: subcategoryIds,
+      },
+    });
   }
 
-  // COLOUR FILTER
-  if (filters.color) {
-    const colorRegex = new RegExp(
-      escapeRegex(filters.color),
-      'i'
-    );
 
+  // COLOUR
+
+  if (filters.color) {
     conditions.push({
       colors: {
         $elemMatch: {
-          name: colorRegex,
-          isActive: { $ne: false },
+          name: {
+            $regex: escapeRegex(filters.color),
+            $options: 'i',
+          },
+
+          isActive: {
+            $ne: false,
+          },
         },
       },
     });
   }
 
-  // PRICE FILTER
+
+  // PRICE
+
   const priceConditions = [];
+
   const priceExpression = getFinalPriceExpression();
 
   if (filters.maxPrice !== null) {
     priceConditions.push({
-      $lte: [priceExpression, filters.maxPrice],
+      $lte: [
+        priceExpression,
+        filters.maxPrice,
+      ],
     });
   }
 
   if (filters.minPrice !== null) {
     priceConditions.push({
-      $gte: [priceExpression, filters.minPrice],
+      $gte: [
+        priceExpression,
+        filters.minPrice,
+      ],
     });
   }
 
@@ -280,6 +655,9 @@ const searchProducts = async (filters) => {
       },
     });
   }
+
+
+  // DATABASE QUERY
 
   const products = await Product.find({
     $and: conditions,
@@ -296,6 +674,9 @@ const searchProducts = async (filters) => {
     .limit(8)
     .lean();
 
+
+  // SANITIZED PRODUCT DATA
+
   return products.map((product) => {
     const finalPrice =
       product.discountPrice > 0 &&
@@ -305,19 +686,28 @@ const searchProducts = async (filters) => {
 
     const primaryImage =
       product.primaryImage ||
-      product.images?.find((image) => image.isPrimary)?.url ||
+      product.images?.find(
+        (image) => image.isPrimary
+      )?.url ||
       product.images?.[0]?.url ||
       '';
 
     return {
       _id: product._id,
-      name: product.name || product.title || 'Product',
+
+      name:
+        product.name ||
+        product.title ||
+        'Product',
+
       slug: product.slug,
 
       price: finalPrice,
+
       originalPrice: product.price,
 
       brand: product.brand || '',
+
       type: product.type || '',
 
       category:
@@ -331,7 +721,9 @@ const searchProducts = async (filters) => {
       image: primaryImage,
 
       colors: (product.colors || [])
-        .filter((color) => color.isActive !== false)
+        .filter(
+          (color) => color.isActive !== false
+        )
         .map((color) => ({
           name: color.name,
           hex: color.hex || '',
@@ -346,15 +738,66 @@ const searchProducts = async (filters) => {
 
 
 // =============================================
-// STEP 4: GENERATE AI RESPONSE
+// STEP 7: CUSTOMER ORDER TRACKING
 // =============================================
 
-const generateShoppingReply = async (
+const getCustomerOrders = async (userId) => {
+  const orders = await Order.find({
+    user: userId,
+  })
+    .select(
+      '_id orderStatus total createdAt shipping payment'
+    )
+    .sort({
+      createdAt: -1,
+    })
+    .limit(5)
+    .lean();
+
+  return orders.map((order) => ({
+    orderId: String(order._id),
+
+    status: order.orderStatus || 'pending',
+
+    total: order.total,
+
+    orderDate: order.createdAt,
+
+    courierName:
+      order.shipping?.courierName || '',
+
+    trackingUrl:
+      order.shipping?.trackingUrl || '',
+
+    estimatedDelivery:
+      order.shipping?.estimatedDelivery || '',
+  }));
+};
+
+
+// =============================================
+// STEP 8: GENERATE AI RESPONSE
+// =============================================
+
+const generateShoppingReply = async ({
   message,
   history,
-  products
-) => {
-  const verifiedData = JSON.stringify(products);
+  products,
+  categories,
+  subcategories,
+  orders,
+}) => {
+  const verifiedContext = {
+    websiteKnowledge: WEBSITE_KNOWLEDGE,
+
+    categories,
+
+    subcategories,
+
+    products,
+
+    customerOrders: orders,
+  };
 
   const response = await ai.models.generateContent({
     model: MODEL,
@@ -368,20 +811,51 @@ const generateShoppingReply = async (
         parts: [
           {
             text: `
-Customer message:
+CUSTOMER MESSAGE:
+
 ${message}
 
-Verified products from MongoDB:
-${verifiedData}
 
-Instructions:
-- Answer in the customer's language.
-- Only use the supplied product data.
-- If products exist, introduce the matching products.
-- Do not invent product details or stock.
-- Do not claim a product is available in a specific size unless verified.
-- If the products array is empty, politely explain that no matching products were found.
-- Keep the answer short and helpful.
+VERIFIED BACKEND INFORMATION:
+
+${JSON.stringify(verifiedContext)}
+
+
+IMPORTANT INSTRUCTIONS:
+
+1. Reply in the same language as the customer.
+
+2. Only answer APNA MENS WEAR related questions.
+
+3. Use only verified backend information.
+
+4. For product recommendations, use supplied products only.
+
+5. Do not invent prices, colours, sizes or stock.
+
+6. If categories are requested, use supplied categories.
+
+7. If subcategories are requested, use supplied subcategories.
+
+8. If no matching products exist, explain politely.
+
+9. For order tracking, use only supplied customerOrders.
+
+10. Never reveal another customer's information.
+
+11. If customer is not logged in and asks for personal order tracking,
+explain that login is required.
+
+12. Do not invent delivery dates or tracking URLs.
+
+13. Follow the supplied shipping and return policies.
+
+14. Never invent phone numbers or email addresses.
+
+15. For unrelated questions, politely redirect the customer
+to APNA MENS WEAR shopping and support.
+
+16. Keep your answer clear, helpful and concise.
 `,
           },
         ],
@@ -390,8 +864,10 @@ Instructions:
 
     config: {
       systemInstruction: SYSTEM_INSTRUCTION,
+
       temperature: 0.3,
-      maxOutputTokens: 500,
+
+      maxOutputTokens: 700,
     },
   });
 
@@ -400,12 +876,15 @@ Instructions:
 
 
 // =============================================
-// STEP 5: MAIN CHAT CONTROLLER
+// STEP 9: MAIN CHAT CONTROLLER
 // =============================================
 
 export const chatWithAI = async (req, res) => {
   try {
     const { message, history = [] } = req.body;
+
+
+    // VALIDATION
 
     if (
       typeof message !== 'string' ||
@@ -424,6 +903,9 @@ export const chatWithAI = async (req, res) => {
       });
     }
 
+
+    // SAFE CHAT HISTORY
+
     const safeHistory = Array.isArray(history)
       ? history
           .filter(
@@ -434,6 +916,7 @@ export const chatWithAI = async (req, res) => {
           .slice(-10)
           .map((item) => ({
             role: item.role,
+
             parts: [
               {
                 text: item.text.slice(0, 2000),
@@ -442,37 +925,99 @@ export const chatWithAI = async (req, res) => {
           }))
       : [];
 
-    // Understand customer request
-    const filters = await extractSearchFilters(
-      message.trim()
+
+    // GET DATABASE CATEGORIES
+
+    const categories = await getCategories();
+
+    const subcategories = await getSubcategories();
+
+
+    // EXTRACT INTENT
+
+    const filters = await extractCustomerIntent(
+      message.trim(),
+      categories,
+      subcategories
     );
 
-    console.log('APNA AI FILTERS:', filters);
+    console.log('APNA AI INTENT:', filters);
+
+
+    // PRODUCT SEARCH
 
     let products = [];
 
-    // Search actual MongoDB inventory
     if (filters.isProductSearch) {
       products = await searchProducts(filters);
     }
 
-    console.log('APNA AI PRODUCTS FOUND:', products.length);
 
-    // Generate response
-    const reply = await generateShoppingReply(
-      message.trim(),
-      safeHistory,
-      products
-    );
+    // CATEGORY DATA
+
+    let categoryResults = [];
+
+    if (filters.isCategoryRequest) {
+      categoryResults = categories;
+    }
+
+
+    // ORDER TRACKING
+
+    let customerOrders = [];
+
+    if (filters.isOrderTracking) {
+      if (
+        req.user &&
+        req.user.role === 'customer'
+      ) {
+        customerOrders = await getCustomerOrders(
+          req.user._id
+        );
+      }
+    }
+
+
+    // AI RESPONSE
+
+    const reply = await generateShoppingReply({
+      message: message.trim(),
+
+      history: safeHistory,
+
+      products,
+
+      categories: categoryResults.length
+        ? categoryResults
+        : [],
+
+      subcategories,
+
+      orders: customerOrders,
+    });
+
 
     if (!reply) {
-      throw new Error('Gemini returned an empty response.');
+      throw new Error(
+        'Gemini returned an empty response.'
+      );
     }
+
+
+    // RESPONSE
 
     return res.status(200).json({
       success: true,
+
       reply,
+
       products,
+
+      categories: categoryResults,
+
+      subcategories: filters.isCategoryRequest
+        ? subcategories
+        : [],
     });
 
   } catch (error) {
@@ -480,6 +1025,7 @@ export const chatWithAI = async (req, res) => {
 
     return res.status(500).json({
       success: false,
+
       message:
         'AI service is temporarily unavailable. Please try again.',
     });
