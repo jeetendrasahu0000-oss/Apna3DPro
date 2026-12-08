@@ -9,6 +9,10 @@ import HttpError from '../utils/httpError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import generateChallan from '../utils/generateChallan.js';
 
+import {
+  getShippingQuote as fetchShippingQuote,
+} from '../services/shiprocketService.js';
+
 // ---------------------------------------------
 // CONSTANTS
 // ---------------------------------------------
@@ -38,8 +42,6 @@ const ADDRESS_FIELDS = [
 // ---------------------------------------------
 // HELPERS
 // ---------------------------------------------
-
-const gstRateFor = (price) => (price <= 1000 ? 5 : 12);
 
 const round2 = (number) =>
   Math.round(number * 100) / 100;
@@ -81,6 +83,64 @@ async function nextChallanNo() {
 }
 
 // ---------------------------------------------
+// POST /api/orders/shipping-quote
+// GET SHIPPING RATE
+// ---------------------------------------------
+
+export const createShippingQuote = asyncHandler(
+  async (req, res) => {
+    const {
+      pincode,
+      paymentMethod = 'cod',
+      declaredValue = 1,
+    } = req.body;
+
+    if (!/^\d{6}$/.test(String(pincode || ''))) {
+      throw new HttpError(
+        400,
+        'Enter a valid 6-digit PIN code'
+      );
+    }
+
+    if (!['cod', 'razorpay'].includes(paymentMethod)) {
+      throw new HttpError(
+        400,
+        'Invalid payment method'
+      );
+    }
+
+    const value = Number(declaredValue);
+
+    if (!Number.isFinite(value) || value < 0) {
+      throw new HttpError(
+        400,
+        'Invalid declared value'
+      );
+    }
+
+    let quote;
+
+    try {
+      quote = await fetchShippingQuote({
+        pincode: String(pincode),
+        paymentMethod,
+        declaredValue: value,
+      });
+    } catch (error) {
+      throw new HttpError(
+        400,
+        error.message || 'Unable to calculate shipping'
+      );
+    }
+
+    res.json({
+      success: true,
+      quote,
+    });
+  }
+);
+
+// ---------------------------------------------
 // POST /api/orders
 // CREATE ORDER
 // ---------------------------------------------
@@ -89,7 +149,6 @@ export const createOrder = asyncHandler(async (req, res) => {
   const {
     items,
     shippingAddress,
-    gstNumber,
     notes,
     paymentMethod = 'cod',
   } = req.body;
@@ -118,11 +177,8 @@ export const createOrder = asyncHandler(async (req, res) => {
     );
   }
 
-  if (
-    gstNumber &&
-    !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/i.test(gstNumber)
-  ) {
-    throw new HttpError(400, 'Invalid GSTIN');
+  if (!/^\d{6}$/.test(String(shippingAddress.pincode))) {
+    throw new HttpError(400, 'Invalid delivery PIN code');
   }
 
   const lines = [];
@@ -224,13 +280,8 @@ export const createOrder = asyncHandler(async (req, res) => {
 
       sizeBreakup[key] = value;
 
-      if (isUpperSize) {
-        upperQty += value;
-      }
-
-      if (isBottomSize) {
-        bottomQty += value;
-      }
+      if (isUpperSize) upperQty += value;
+      if (isBottomSize) bottomQty += value;
     }
 
     // ---------------------------------------------
@@ -295,6 +346,7 @@ export const createOrder = asyncHandler(async (req, res) => {
 
     // ---------------------------------------------
     // ORDER ITEM
+    // GST RATE IS ZERO
     // ---------------------------------------------
 
     lines.push({
@@ -302,14 +354,11 @@ export const createOrder = asyncHandler(async (req, res) => {
       name: product.name,
       colorName: color.name,
       colorSlug: color.slug,
-
-      // Save actual product image
       image: productImage,
-
       sizeBreakup,
       qty,
       price: product.pricePerPiece,
-      gstRate: gstRateFor(product.pricePerPiece),
+      gstRate: 0,
     });
   }
 
@@ -350,7 +399,7 @@ export const createOrder = asyncHandler(async (req, res) => {
   }
 
   // ---------------------------------------------
-  // CALCULATE TOTALS
+  // CALCULATE SUBTOTAL
   // ---------------------------------------------
 
   const subtotal = round2(
@@ -360,16 +409,48 @@ export const createOrder = asyncHandler(async (req, res) => {
     )
   );
 
-  const gstAmount = round2(
-    lines.reduce(
-      (sum, line) =>
-        sum + (line.qty * line.price * line.gstRate) / 100,
-      0
-    )
+  // GST disabled
+  const gstAmount = 0;
+
+  // ---------------------------------------------
+  // SERVER-SIDE SHIPPING CALCULATION
+  // ---------------------------------------------
+
+  let shippingQuote;
+
+  try {
+    shippingQuote = await fetchShippingQuote({
+      pincode: shippingAddress.pincode.trim(),
+      paymentMethod,
+      declaredValue: subtotal,
+    });
+  } catch (error) {
+    throw new HttpError(
+      400,
+      error.message || 'Unable to calculate shipping'
+    );
+  }
+
+  const shippingCharge = round2(
+    Number(shippingQuote.shippingCharge)
   );
 
+  if (
+    !Number.isFinite(shippingCharge) ||
+    shippingCharge < 0
+  ) {
+    throw new HttpError(
+      400,
+      'Invalid shipping charge received'
+    );
+  }
+
+  // ---------------------------------------------
+  // FINAL TOTAL
+  // ---------------------------------------------
+
   const totalAmount = round2(
-    subtotal + gstAmount
+    subtotal + shippingCharge
   );
 
   // ---------------------------------------------
@@ -390,12 +471,30 @@ export const createOrder = asyncHandler(async (req, res) => {
       pincode: shippingAddress.pincode.trim(),
     },
 
-    gstNumber: gstNumber || req.user.gstNumber || '',
+    gstNumber: '',
     notes: notes || '',
+
     subtotal,
     gstAmount,
+    shippingCharge,
     totalAmount,
+
     paymentMethod,
+
+    payment: {
+      method: paymentMethod,
+      status: 'pending',
+    },
+
+    shipping: {
+      provider: 'shiprocket',
+      shippingCharge,
+      courierName: shippingQuote.courierName || '',
+      status: 'pending',
+    },
+
+    shippingQuote,
+
     challanNo: await nextChallanNo(),
   });
 
@@ -407,18 +506,13 @@ export const createOrder = asyncHandler(async (req, res) => {
 
 // ---------------------------------------------
 // GET /api/orders/my
-// CUSTOMER ORDERS WITH PRODUCT IMAGES
+// CUSTOMER ORDERS
 // ---------------------------------------------
 
 export const getMyOrders = asyncHandler(async (req, res) => {
-  // Fetch customer orders
   const orders = await Order.find({
     user: req.user._id,
   }).sort({ createdAt: -1 });
-
-  // ---------------------------------------------
-  // COLLECT PRODUCT IDS
-  // ---------------------------------------------
 
   const productIds = [
     ...new Set(
@@ -430,10 +524,6 @@ export const getMyOrders = asyncHandler(async (req, res) => {
     ),
   ];
 
-  // ---------------------------------------------
-  // FETCH PRODUCTS
-  // ---------------------------------------------
-
   const products = productIds.length
     ? await Product.find({
         _id: { $in: productIds },
@@ -442,20 +532,12 @@ export const getMyOrders = asyncHandler(async (req, res) => {
         .lean()
     : [];
 
-  // ---------------------------------------------
-  // PRODUCT LOOKUP MAP
-  // ---------------------------------------------
-
   const productMap = new Map(
     products.map((product) => [
       String(product._id),
       product,
     ])
   );
-
-  // ---------------------------------------------
-  // ADD PRODUCT IMAGES TO OLD ORDERS
-  // ---------------------------------------------
 
   const formattedOrders = orders.map((order) => {
     const orderObject = order.toObject();
@@ -465,8 +547,6 @@ export const getMyOrders = asyncHandler(async (req, res) => {
         String(item.product)
       );
 
-      // Existing saved image gets priority.
-      // If empty, fetch current product image.
       const image =
         item.image ||
         getProductImage(product, item.colorSlug);
@@ -549,11 +629,6 @@ export const downloadChallan = asyncHandler(
 // ADMIN ORDERS
 // ---------------------------------------------
 
-// ---------------------------------------------
-// GET /api/orders
-// ADMIN ORDERS WITH PRODUCT IMAGES
-// ---------------------------------------------
-
 export const getAllOrders = asyncHandler(
   async (req, res) => {
     const {
@@ -576,7 +651,6 @@ export const getAllOrders = asyncHandler(
       Math.max(1, parseInt(limit, 10) || 30)
     );
 
-    // Fetch orders and total count
     const [orders, total] = await Promise.all([
       Order.find(filter)
         .populate(
@@ -590,7 +664,6 @@ export const getAllOrders = asyncHandler(
       Order.countDocuments(filter),
     ]);
 
-    // Collect all product IDs from orders
     const productIds = [
       ...new Set(
         orders.flatMap((order) =>
@@ -601,7 +674,6 @@ export const getAllOrders = asyncHandler(
       ),
     ];
 
-    // Fetch current product images
     const products = productIds.length
       ? await Product.find({
           _id: { $in: productIds },
@@ -610,7 +682,6 @@ export const getAllOrders = asyncHandler(
           .lean()
       : [];
 
-    // Create product lookup map
     const productMap = new Map(
       products.map((product) => [
         String(product._id),
@@ -618,7 +689,6 @@ export const getAllOrders = asyncHandler(
       ])
     );
 
-    // Add images to order items
     const formattedOrders = orders.map((order) => {
       const orderObject = order.toObject();
 

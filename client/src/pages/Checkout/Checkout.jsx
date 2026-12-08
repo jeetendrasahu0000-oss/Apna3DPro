@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+
 import {
   ArrowLeft,
   MapPin,
@@ -17,6 +18,10 @@ const UPPER_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 const BOTTOM_SIZES = ['28', '30', '32', '34', '36'];
 const SIZE_KEYS = [...UPPER_SIZES, ...BOTTOM_SIZES];
 
+// ---------------------------------------------
+// RAZORPAY SCRIPT
+// ---------------------------------------------
+
 function loadRazorpayScript() {
   return new Promise((resolve) => {
     if (window.Razorpay) {
@@ -32,15 +37,21 @@ function loadRazorpayScript() {
       existingScript.addEventListener('load', () => resolve(true), {
         once: true,
       });
+
       existingScript.addEventListener('error', () => resolve(false), {
         once: true,
       });
+
       return;
     }
 
     const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+
+    script.src =
+      'https://checkout.razorpay.com/v1/checkout.js';
+
     script.async = true;
+
     script.onload = () => resolve(true);
     script.onerror = () => resolve(false);
 
@@ -48,7 +59,10 @@ function loadRazorpayScript() {
   });
 }
 
-// Each Cord Set size pair is kept as a separate order item.
+// ---------------------------------------------
+// PREPARE ORDER ITEMS
+// ---------------------------------------------
+
 function prepareOrderItems(items) {
   const grouped = new Map();
 
@@ -90,11 +104,12 @@ function prepareOrderItems(items) {
         : UPPER_SIZES;
 
       if (!allowedSizes.includes(upperSize)) {
-        throw new Error(`Please select a valid size for ${item.name}.`);
+        throw new Error(
+          `Please select a valid size for ${item.name}.`
+        );
       }
     }
 
-    // Important: include both sizes in the key for Cord Sets.
     const key = isCordSet
       ? `${productId}_${colorSlug}_${upperSize}_${bottomSize}`
       : `${productId}_${colorSlug}_${upperSize}`;
@@ -121,8 +136,13 @@ function prepareOrderItems(items) {
   return Array.from(grouped.values());
 }
 
+// ---------------------------------------------
+// COMPONENT
+// ---------------------------------------------
+
 export default function Checkout() {
   const [items, setItems] = useState([]);
+
   const [paymentMethod, setPaymentMethod] = useState('cod');
 
   const [form, setForm] = useState({
@@ -137,8 +157,18 @@ export default function Checkout() {
 
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
+
   const [loading, setLoading] = useState(false);
+
+  const [shippingQuote, setShippingQuote] = useState(null);
+  const [shippingLoading, setShippingLoading] = useState(false);
+  const [shippingError, setShippingError] = useState('');
+
   const [successOrder, setSuccessOrder] = useState(null);
+
+  // ---------------------------------------------
+  // LOAD CART
+  // ---------------------------------------------
 
   useEffect(() => {
     try {
@@ -152,102 +182,242 @@ export default function Checkout() {
     }
   }, []);
 
+  // ---------------------------------------------
+  // TOTALS
+  // ---------------------------------------------
+
   const subtotal = items.reduce(
     (total, item) =>
       total +
-      Number(item.price || 0) * Number(item.quantity || 0),
+      Number(item.price || 0) *
+        Number(item.quantity || 0),
     0
   );
 
   const totalItems = items.reduce(
-    (total, item) => total + Number(item.quantity || 0),
+    (total, item) =>
+      total + Number(item.quantity || 0),
     0
   );
+
+  const shippingCharge = Number(
+    shippingQuote?.shippingCharge || 0
+  );
+
+  const grandTotal = subtotal + shippingCharge;
+
+  const currentPaymentMethod =
+    paymentMethod === 'online' ? 'razorpay' : 'cod';
+
+  // ---------------------------------------------
+  // SHIPPING QUOTE
+  // ---------------------------------------------
+
+  useEffect(() => {
+    setShippingQuote(null);
+    setShippingError('');
+
+    if (!/^\d{6}$/.test(form.pincode)) {
+      setShippingLoading(false);
+      return;
+    }
+
+    if (items.length === 0) {
+      setShippingLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
+      try {
+        setShippingLoading(true);
+
+        const data = await api('/orders/shipping-quote', {
+          method: 'POST',
+
+          body: {
+            pincode: form.pincode,
+            paymentMethod: currentPaymentMethod,
+            declaredValue: subtotal,
+          },
+        });
+
+        if (cancelled) return;
+
+        if (
+          !data.quote ||
+          !Number.isFinite(
+            Number(data.quote.shippingCharge)
+          )
+        ) {
+          throw new Error('Invalid shipping quote received.');
+        }
+
+        setShippingQuote(data.quote);
+        setShippingError('');
+      } catch (error) {
+        if (!cancelled) {
+          setShippingQuote(null);
+
+          setShippingError(
+            error.message || 'Unable to calculate shipping.'
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setShippingLoading(false);
+        }
+      }
+    }, 700);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    form.pincode,
+    currentPaymentMethod,
+    subtotal,
+    items.length,
+  ]);
+
+  // ---------------------------------------------
+  // FORM CHANGE
+  // ---------------------------------------------
 
   function handleChange(event) {
     const { name, value } = event.target;
 
     setForm((previous) => ({
       ...previous,
-      [name]: value,
+      [name]:
+        name === 'pincode'
+          ? value.replace(/\D/g, '').slice(0, 6)
+          : value,
     }));
 
     setErrors((previous) => ({
       ...previous,
       [name]: '',
     }));
+
+    setMessage('');
   }
+
+  // ---------------------------------------------
+  // FORM VALIDATION
+  // ---------------------------------------------
 
   function validateForm() {
     const newErrors = {};
 
     if (!form.fullName.trim()) {
-      newErrors.fullName = 'Please enter your full name.';
+      newErrors.fullName =
+        'Please enter your full name.';
     }
 
     if (!/^[6-9]\d{9}$/.test(form.phone)) {
-      newErrors.phone = 'Enter a valid 10-digit mobile number.';
+      newErrors.phone =
+        'Enter a valid 10-digit mobile number.';
     }
 
     if (
       form.email.trim() &&
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)
     ) {
-      newErrors.email = 'Enter a valid email address.';
+      newErrors.email =
+        'Enter a valid email address.';
     }
 
     if (!form.address.trim()) {
-      newErrors.address = 'Please enter your delivery address.';
+      newErrors.address =
+        'Please enter your delivery address.';
     }
 
     if (!form.city.trim()) {
-      newErrors.city = 'Please enter your city.';
+      newErrors.city =
+        'Please enter your city.';
     }
 
     if (!form.state.trim()) {
-      newErrors.state = 'Please enter your state.';
+      newErrors.state =
+        'Please enter your state.';
     }
 
     if (!/^\d{6}$/.test(form.pincode)) {
-      newErrors.pincode = 'Enter a valid 6-digit PIN code.';
+      newErrors.pincode =
+        'Enter a valid 6-digit PIN code.';
     }
 
     setErrors(newErrors);
+
     return Object.keys(newErrors).length === 0;
   }
 
+  // ---------------------------------------------
+  // COMPLETE ORDER
+  // ---------------------------------------------
+
   function completeOrder(order) {
     localStorage.removeItem(CART_KEY);
+
     setItems([]);
 
-    window.dispatchEvent(new Event('cart-updated'));
+    window.dispatchEvent(
+      new Event('cart-updated')
+    );
 
     setSuccessOrder(order);
     setLoading(false);
   }
 
+  // ---------------------------------------------
+  // ORDER PAYLOAD
+  // ---------------------------------------------
+
   function getOrderPayload(orderItems, shippingAddress) {
     return {
       items: orderItems,
       shippingAddress,
-      paymentMethod: paymentMethod === 'online' ? 'razorpay' : 'cod',
+      paymentMethod: currentPaymentMethod,
     };
   }
 
-  async function placeCODOrder(orderItems, shippingAddress) {
+  // ---------------------------------------------
+  // COD ORDER
+  // ---------------------------------------------
+
+  async function placeCODOrder(
+    orderItems,
+    shippingAddress
+  ) {
     const data = await api('/orders', {
       method: 'POST',
-      body: getOrderPayload(orderItems, shippingAddress),
+
+      body: getOrderPayload(
+        orderItems,
+        shippingAddress
+      ),
     });
 
     if (!data.order?._id) {
-      throw new Error('Order was not created successfully.');
+      throw new Error(
+        'Order was not created successfully.'
+      );
     }
 
     completeOrder(data.order);
   }
 
-  async function placeOnlineOrder(orderItems, shippingAddress) {
+  // ---------------------------------------------
+  // ONLINE ORDER
+  // ---------------------------------------------
+
+  async function placeOnlineOrder(
+    orderItems,
+    shippingAddress
+  ) {
     const scriptLoaded = await loadRazorpayScript();
 
     if (!scriptLoaded) {
@@ -258,7 +428,11 @@ export default function Checkout() {
 
     const orderData = await api('/orders', {
       method: 'POST',
-      body: getOrderPayload(orderItems, shippingAddress),
+
+      body: getOrderPayload(
+        orderItems,
+        shippingAddress
+      ),
     });
 
     const order = orderData.order;
@@ -269,21 +443,32 @@ export default function Checkout() {
 
     const paymentData = await api('/payment/create', {
       method: 'POST',
+
       body: {
         orderId: order._id,
       },
     });
 
-    if (!paymentData.keyId || !paymentData.razorpayOrderId) {
-      throw new Error('Unable to initialize online payment.');
+    if (
+      !paymentData.keyId ||
+      !paymentData.razorpayOrderId
+    ) {
+      throw new Error(
+        'Unable to initialize online payment.'
+      );
     }
 
     const options = {
       key: paymentData.keyId,
       amount: paymentData.amount,
       currency: paymentData.currency,
+
       name: 'APNA MENS WEAR',
-      description: `Order ${order.challanNo || order._id}`,
+
+      description: `Order ${
+        order.challanNo || order._id
+      }`,
+
       order_id: paymentData.razorpayOrderId,
 
       prefill: {
@@ -300,19 +485,29 @@ export default function Checkout() {
         try {
           setMessage('Verifying your payment...');
 
-          const verifyData = await api('/payment/verify', {
-            method: 'POST',
-            body: {
-              orderId: order._id,
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            },
-          });
+          const verifyData = await api(
+            '/payment/verify',
+            {
+              method: 'POST',
 
-          completeOrder(verifyData.order || order);
+              body: {
+                orderId: order._id,
+                razorpay_order_id:
+                  response.razorpay_order_id,
+                razorpay_payment_id:
+                  response.razorpay_payment_id,
+                razorpay_signature:
+                  response.razorpay_signature,
+              },
+            }
+          );
+
+          completeOrder(
+            verifyData.order || order
+          );
         } catch (error) {
           setLoading(false);
+
           setMessage(
             `Payment verification could not be completed. Your order reference is ${order._id}. Please contact support before paying again. ${error.message}`
           );
@@ -322,6 +517,7 @@ export default function Checkout() {
       modal: {
         ondismiss: () => {
           setLoading(false);
+
           setMessage(
             `Payment window closed. Your order (${order._id}) is still pending payment.`
           );
@@ -336,15 +532,20 @@ export default function Checkout() {
 
       setMessage(
         response.error?.description ||
-        'Payment failed. Your order is still pending payment.'
+          'Payment failed. Your order is still pending payment.'
       );
     });
 
     razorpay.open();
   }
 
+  // ---------------------------------------------
+  // SUBMIT ORDER
+  // ---------------------------------------------
+
   async function handleSubmit(event) {
     event.preventDefault();
+
     setMessage('');
 
     if (loading) return;
@@ -355,6 +556,21 @@ export default function Checkout() {
     }
 
     if (!validateForm()) return;
+
+    if (shippingLoading) {
+      setMessage(
+        'Please wait. Shipping charge is being calculated.'
+      );
+      return;
+    }
+
+    if (!shippingQuote) {
+      setMessage(
+        shippingError ||
+          'Please enter a valid delivery PIN code and calculate shipping.'
+      );
+      return;
+    }
 
     let orderItems;
 
@@ -378,34 +594,68 @@ export default function Checkout() {
 
     try {
       if (paymentMethod === 'cod') {
-        await placeCODOrder(orderItems, shippingAddress);
+        await placeCODOrder(
+          orderItems,
+          shippingAddress
+        );
       } else {
-        await placeOnlineOrder(orderItems, shippingAddress);
+        await placeOnlineOrder(
+          orderItems,
+          shippingAddress
+        );
       }
     } catch (error) {
       setLoading(false);
-      setMessage(error.message || 'Unable to place your order.');
+
+      setMessage(
+        error.message || 'Unable to place your order.'
+      );
     }
   }
+
+  // ---------------------------------------------
+  // SUCCESS SCREEN
+  // ---------------------------------------------
 
   if (successOrder) {
     return (
       <main className={styles.empty}>
-        <CheckCircle size={52} color="#25834c" />
+        <CheckCircle
+          size={52}
+          color="#25834c"
+        />
 
         <h2>Order Placed Successfully!</h2>
 
-        <p>Your order has been recorded with APNA MENS WEAR.</p>
+        <p>
+          Your order has been recorded with APNA MENS WEAR.
+        </p>
 
         <p>
           Order ID: <strong>{successOrder._id}</strong>
         </p>
 
-        <Link to="/account">View My Orders</Link>
-        <Link to="/shop">Continue Shopping</Link>
+        <p>
+          Total Amount: ₹
+          {Number(
+            successOrder.totalAmount || 0
+          ).toLocaleString('en-IN')}
+        </p>
+
+        <Link to="/account">
+          View My Orders
+        </Link>
+
+        <Link to="/shop">
+          Continue Shopping
+        </Link>
       </main>
     );
   }
+
+  // ---------------------------------------------
+  // EMPTY CART
+  // ---------------------------------------------
 
   if (items.length === 0) {
     return (
@@ -414,38 +664,64 @@ export default function Checkout() {
 
         <h2>Your cart is empty</h2>
 
-        <p>Add products before proceeding to checkout.</p>
+        <p>
+          Add products before proceeding to checkout.
+        </p>
 
-        <Link to="/shop">Continue Shopping</Link>
+        <Link to="/shop">
+          Continue Shopping
+        </Link>
       </main>
     );
   }
 
+  // ---------------------------------------------
+  // MAIN CHECKOUT
+  // ---------------------------------------------
+
   return (
     <main className={styles.page}>
       <div className={styles.container}>
-        <Link to="/cart" className={styles.backLink}>
+        <Link
+          to="/cart"
+          className={styles.backLink}
+        >
           <ArrowLeft size={17} />
           Back to Cart
         </Link>
 
         <header className={styles.header}>
-          <span className={styles.eyebrow}>ALMOST THERE</span>
+          <span className={styles.eyebrow}>
+            ALMOST THERE
+          </span>
+
           <h1>Checkout</h1>
-          <p>Complete your details to continue.</p>
+
+          <p>
+            Complete your details to continue.
+          </p>
         </header>
 
-        <form onSubmit={handleSubmit} className={styles.layout}>
+        <form
+          onSubmit={handleSubmit}
+          className={styles.layout}
+        >
           <div className={styles.formSection}>
+            {/* DELIVERY ADDRESS */}
+
             <section className={styles.formCard}>
               <div className={styles.sectionTitle}>
                 <MapPin size={20} />
+
                 <h2>Delivery Address</h2>
               </div>
 
               <div className={styles.fieldGrid}>
                 <div className={styles.field}>
-                  <label htmlFor="fullName">Full Name *</label>
+                  <label htmlFor="fullName">
+                    Full Name *
+                  </label>
+
                   <input
                     id="fullName"
                     name="fullName"
@@ -454,11 +730,17 @@ export default function Checkout() {
                     placeholder="Enter your full name"
                     disabled={loading}
                   />
-                  {errors.fullName && <small>{errors.fullName}</small>}
+
+                  {errors.fullName && (
+                    <small>{errors.fullName}</small>
+                  )}
                 </div>
 
                 <div className={styles.field}>
-                  <label htmlFor="phone">Mobile Number *</label>
+                  <label htmlFor="phone">
+                    Mobile Number *
+                  </label>
+
                   <input
                     id="phone"
                     name="phone"
@@ -469,11 +751,17 @@ export default function Checkout() {
                     placeholder="10-digit mobile number"
                     disabled={loading}
                   />
-                  {errors.phone && <small>{errors.phone}</small>}
+
+                  {errors.phone && (
+                    <small>{errors.phone}</small>
+                  )}
                 </div>
 
                 <div className={styles.fieldFull}>
-                  <label htmlFor="email">Email Address</label>
+                  <label htmlFor="email">
+                    Email Address
+                  </label>
+
                   <input
                     id="email"
                     name="email"
@@ -483,11 +771,17 @@ export default function Checkout() {
                     placeholder="Enter your email (optional)"
                     disabled={loading}
                   />
-                  {errors.email && <small>{errors.email}</small>}
+
+                  {errors.email && (
+                    <small>{errors.email}</small>
+                  )}
                 </div>
 
                 <div className={styles.fieldFull}>
-                  <label htmlFor="address">Full Address *</label>
+                  <label htmlFor="address">
+                    Full Address *
+                  </label>
+
                   <textarea
                     id="address"
                     name="address"
@@ -497,11 +791,17 @@ export default function Checkout() {
                     placeholder="House number, street, area, landmark"
                     disabled={loading}
                   />
-                  {errors.address && <small>{errors.address}</small>}
+
+                  {errors.address && (
+                    <small>{errors.address}</small>
+                  )}
                 </div>
 
                 <div className={styles.field}>
-                  <label htmlFor="city">City *</label>
+                  <label htmlFor="city">
+                    City *
+                  </label>
+
                   <input
                     id="city"
                     name="city"
@@ -510,11 +810,17 @@ export default function Checkout() {
                     placeholder="Your city"
                     disabled={loading}
                   />
-                  {errors.city && <small>{errors.city}</small>}
+
+                  {errors.city && (
+                    <small>{errors.city}</small>
+                  )}
                 </div>
 
                 <div className={styles.field}>
-                  <label htmlFor="state">State *</label>
+                  <label htmlFor="state">
+                    State *
+                  </label>
+
                   <input
                     id="state"
                     name="state"
@@ -523,11 +829,17 @@ export default function Checkout() {
                     placeholder="Your state"
                     disabled={loading}
                   />
-                  {errors.state && <small>{errors.state}</small>}
+
+                  {errors.state && (
+                    <small>{errors.state}</small>
+                  )}
                 </div>
 
                 <div className={styles.field}>
-                  <label htmlFor="pincode">PIN Code *</label>
+                  <label htmlFor="pincode">
+                    PIN Code *
+                  </label>
+
                   <input
                     id="pincode"
                     name="pincode"
@@ -539,14 +851,38 @@ export default function Checkout() {
                     placeholder="6-digit PIN code"
                     disabled={loading}
                   />
-                  {errors.pincode && <small>{errors.pincode}</small>}
+
+                  {errors.pincode && (
+                    <small>{errors.pincode}</small>
+                  )}
+
+                  {shippingLoading && (
+                    <small>
+                      Checking delivery and shipping charge...
+                    </small>
+                  )}
+
+                  {shippingError && (
+                    <small>
+                      {shippingError}
+                    </small>
+                  )}
+
+                  {shippingQuote && (
+                    <small>
+                      Delivery available! Shipping calculated.
+                    </small>
+                  )}
                 </div>
               </div>
             </section>
 
+            {/* PAYMENT METHOD */}
+
             <section className={styles.formCard}>
               <div className={styles.sectionTitle}>
                 <CreditCard size={20} />
+
                 <h2>Payment Method</h2>
               </div>
 
@@ -571,7 +907,10 @@ export default function Checkout() {
 
                   <span>
                     <strong>Cash on Delivery</strong>
-                    <small>Pay when your order arrives</small>
+
+                    <small>
+                      Pay when your order arrives
+                    </small>
                   </span>
                 </label>
 
@@ -595,18 +934,26 @@ export default function Checkout() {
 
                   <span>
                     <strong>Online Payment</strong>
-                    <small>UPI, Cards, Net Banking and more</small>
+
+                    <small>
+                      UPI, Cards, Net Banking and more
+                    </small>
                   </span>
                 </label>
               </div>
             </section>
 
             {message && (
-              <p className={styles.message} role="status">
+              <p
+                className={styles.message}
+                role="status"
+              >
                 {message}
               </p>
             )}
           </div>
+
+          {/* ORDER SUMMARY */}
 
           <aside className={styles.summary}>
             <h2>Order Summary</h2>
@@ -619,7 +966,10 @@ export default function Checkout() {
                 >
                   <div className={styles.productImage}>
                     {item.image ? (
-                      <img src={item.image} alt={item.name} />
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                      />
                     ) : (
                       <span>APNA</span>
                     )}
@@ -634,17 +984,23 @@ export default function Checkout() {
 
                     {item.category === 'cord-set' ? (
                       <p>
-                        Upper: {item.size} | Bottom: {item.pairSize}
+                        Upper: {item.size} | Bottom:{' '}
+                        {item.pairSize}
                       </p>
                     ) : (
-                      item.size && <p>Size: {item.size}</p>
+                      item.size && (
+                        <p>Size: {item.size}</p>
+                      )
                     )}
 
-                    {item.color && <p>Colour: {item.color}</p>}
+                    {item.color && (
+                      <p>Colour: {item.color}</p>
+                    )}
                   </div>
 
                   <strong>
-                    ₹{(
+                    ₹
+                    {(
                       Number(item.price || 0) *
                       Number(item.quantity || 0)
                     ).toLocaleString('en-IN')}
@@ -655,36 +1011,90 @@ export default function Checkout() {
 
             <div className={styles.summaryRow}>
               <span>Total Items</span>
+
               <span>{totalItems}</span>
             </div>
 
             <div className={styles.summaryRow}>
-              <span>Subtotal (estimated)</span>
-              <span>₹{subtotal.toLocaleString('en-IN')}</span>
+              <span>Product Subtotal</span>
+
+              <span>
+                ₹{subtotal.toLocaleString('en-IN')}
+              </span>
             </div>
 
             <div className={styles.summaryRow}>
-              <span>GST and final total</span>
-              <span>Calculated by server</span>
+              <span>GST</span>
+
+              <span>₹0</span>
             </div>
 
+            <div className={styles.summaryRow}>
+              <span>Shipping Charge</span>
+
+              <span>
+                {shippingLoading
+                  ? 'Calculating...'
+                  : shippingQuote
+                    ? `₹${shippingCharge.toLocaleString('en-IN')}`
+                    : 'Enter PIN code'}
+              </span>
+            </div>
+
+            {shippingQuote?.courierName && (
+              <div className={styles.summaryRow}>
+                <span>Courier</span>
+
+                <span>
+                  {shippingQuote.courierName}
+                </span>
+              </div>
+            )}
+
+            {shippingQuote?.estimatedDeliveryDays && (
+              <div className={styles.summaryRow}>
+                <span>Estimated Delivery</span>
+
+                <span>
+                  {shippingQuote.estimatedDeliveryDays} days
+                </span>
+              </div>
+            )}
+
             <div className={styles.divider} />
+
+            <div className={styles.summaryRow}>
+              <strong>Grand Total</strong>
+
+              <strong>
+                ₹{grandTotal.toLocaleString('en-IN')}
+              </strong>
+            </div>
 
             <button
               type="submit"
               className={styles.placeOrderButton}
-              disabled={loading}
+              disabled={
+                loading ||
+                shippingLoading ||
+                !shippingQuote
+              }
             >
               {loading
                 ? 'Please wait...'
-                : paymentMethod === 'online'
-                  ? 'Continue to Payment'
-                  : 'Place COD Order'}
+                : shippingLoading
+                  ? 'Calculating Shipping...'
+                  : !shippingQuote
+                    ? 'Enter Delivery PIN Code'
+                    : paymentMethod === 'online'
+                      ? 'Continue to Payment'
+                      : 'Place COD Order'}
             </button>
 
             <p className={styles.note}>
-              Final product prices and GST are calculated by the server.
-              Online payments are verified before confirmation.
+              GST is not charged. Shipping is calculated
+              using Shiprocket. Final shipping charge is
+              verified by our server.
             </p>
           </aside>
         </form>
