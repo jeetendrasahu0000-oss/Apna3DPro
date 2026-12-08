@@ -1,4 +1,4 @@
-const BASE = String(import.meta.env.VITE_API_URL)
+const BASE = String(import.meta.env.VITE_API_URL || '')
   .trim()
   .replace(/\/+$/, '');
 
@@ -98,6 +98,15 @@ export async function api(
     ? path
     : `/${path}`;
 
+  // Remove duplicate /api prefix when API_BASE already ends in /api
+  const baseEndsWithApi = /\/api$/i.test(API_BASE);
+  const pathStartsWithApi = /^\/api(?:\/|$)/i.test(normalizedPath);
+
+  const finalPath =
+    baseEndsWithApi && pathStartsWithApi
+      ? normalizedPath.replace(/^\/api/i, '')
+      : normalizedPath;
+
   const isFormData =
     typeof FormData !== 'undefined' &&
     body instanceof FormData;
@@ -120,7 +129,7 @@ export async function api(
 
   try {
     response = await fetch(
-      `${API_BASE}${normalizedPath}`,
+      `${API_BASE}${finalPath}`,
       {
         method,
         credentials: 'include',
@@ -145,7 +154,7 @@ export async function api(
   if (!response.ok) {
     if (response.status === 401) {
       console.warn(
-        `Authentication required for ${normalizedPath}`
+        `Authentication required for ${finalPath}`
       );
     }
 

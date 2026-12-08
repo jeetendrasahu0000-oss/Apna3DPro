@@ -21,6 +21,7 @@ import subcategoryRoutes from './routes/subcategoryRoutes.js';
 import bannerRoutes from './routes/bannerRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import seoRoutes from './routes/seoRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
 
 import {
   notFound,
@@ -227,6 +228,7 @@ app.use('/api/subcategories', subcategoryRoutes);
 app.use('/api/banners', bannerRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/contact', contactRoutes);
+app.use('/api/ai', aiRoutes);
 
 app.use('/', seoRoutes);
 

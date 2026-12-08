@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  NavLink,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 
 import { api } from '../../../api/client';
 import styles from './FloatingNav.module.css';
 import { CATEGORIES } from '../../../data/categories.js';
+import { getWishlistCount, subscribeWishlist } from '../../../utils/wishlist.js';
 
-import {
-  getWishlistCount,
-  subscribeWishlist,
-} from '../../../utils/wishlist.js';
+import AIAssistant from '../AIAssistant/AIAssistant';
+import aiIcon from '../../../assets/ai.png';
 
 const CART_KEY = 'apna-cart';
 
@@ -129,11 +133,14 @@ const Icon = ({ name }) => {
 
 export default function FloatingNav({ cartCount = 0 }) {
   const [open, setOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   const [wishlistCount, setWishlistCount] = useState(0);
+
   const [liveCartCount, setLiveCartCount] = useState(() =>
     getCartCountFromStorage()
   );
@@ -397,6 +404,7 @@ export default function FloatingNav({ cartCount = 0 }) {
     <>
       {/* TOP NAVIGATION */}
       <header className={styles.nav}>
+
         {/* SHOP MENU */}
         <div className={styles.shopWrap} ref={shopRef}>
           <button
@@ -506,8 +514,30 @@ export default function FloatingNav({ cartCount = 0 }) {
           />
         </Link>
 
-        {/* DESKTOP ICONS */}
+        {/* NAVIGATION ICONS */}
         <div className={`${styles.pill} ${styles.icons}`}>
+
+          {/* APNA AI BUTTON */}
+          <button
+            type="button"
+            className={styles.aiButton}
+            onClick={() => {
+              setSearchOpen(false);
+              setOpen(false);
+              setAiOpen((value) => !value);
+            }}
+            aria-label="Open APNA AI Assistant"
+            aria-expanded={aiOpen}
+          >
+            <img
+              src={aiIcon}
+              alt=""
+              className={styles.aiButtonIcon}
+            />
+
+           
+          </button>
+
           {/* SEARCH */}
           <button
             type="button"
@@ -560,8 +590,15 @@ export default function FloatingNav({ cartCount = 0 }) {
               </span>
             )}
           </Link>
+
         </div>
       </header>
+
+      {/* APNA AI ASSISTANT */}
+      <AIAssistant
+        isOpen={aiOpen}
+        onClose={() => setAiOpen(false)}
+      />
 
       {/* LIVE SEARCH PANEL */}
       {searchOpen && (
@@ -595,6 +632,7 @@ export default function FloatingNav({ cartCount = 0 }) {
           {/* SEARCH RESULTS */}
           {query.trim().length >= 2 && (
             <div className={styles.liveResults}>
+
               {searchLoading && (
                 <p className={styles.searchMessage}>
                   Searching products...
@@ -683,6 +721,7 @@ export default function FloatingNav({ cartCount = 0 }) {
 
       {/* MOBILE BOTTOM NAVIGATION */}
       <nav className={styles.bottomNav} aria-label="Mobile navigation">
+
         <NavLink
           to="/"
           end
@@ -754,6 +793,7 @@ export default function FloatingNav({ cartCount = 0 }) {
           <Icon name="user" />
           <span>Account</span>
         </NavLink>
+
       </nav>
     </>
   );

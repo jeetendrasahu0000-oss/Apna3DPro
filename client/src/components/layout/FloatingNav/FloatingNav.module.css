@@ -1,3 +1,4 @@
+
 /*
   Palette
   ink    #1d2521
@@ -7,6 +8,10 @@
   line   #dfe3e0
   sale   #a3382f
 */
+
+/* =========================================
+   MAIN NAVIGATION
+========================================= */
 
 .nav {
   position: fixed;
@@ -49,7 +54,9 @@
   color: #1d2521;
 }
 
-/* SHOP BUTTON + MENU */
+/* =========================================
+   SHOP BUTTON + MENU
+========================================= */
 
 .shopWrap {
   position: relative;
@@ -117,11 +124,13 @@
   color: #2f4a3c;
 }
 
-/* LOGO */
+/* =========================================
+   LOGO
+========================================= */
 
 .logo {
   height: 50px;
-  padding: 0 18px;
+  padding: 0 26px;
   text-decoration: none;
   flex-shrink: 1;
 }
@@ -129,12 +138,14 @@
 .logoImage {
   display: block;
   width: auto;
-  height: 46px;
-  max-width: 190px;
+  height: 38px;
+  max-width: 160px;
   object-fit: contain;
 }
 
-/* ICONS */
+/* =========================================
+   NAVIGATION ICONS
+========================================= */
 
 .icons {
   gap: 10px;
@@ -173,6 +184,66 @@
   }
 }
 
+/* =========================================
+   APNA AI BUTTON
+========================================= */
+
+.aiButton {
+  position: relative;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+
+  height: 40px;
+
+
+  flex-shrink: 0;
+
+
+
+  
+
+
+
+
+  font-size: 12px;
+
+
+ 
+  cursor: pointer;
+
+
+
+
+}
+
+
+
+
+
+
+.aiButtonIcon {
+  display: block;
+
+  width: 29px;
+  height: 29px;
+
+  flex-shrink: 0;
+
+  object-fit: contain;
+ 
+}
+
+
+
+
+
+/* =========================================
+   FOCUS STATES
+========================================= */
+
 .iconBtn:focus-visible,
 .shopBtn:focus-visible,
 .logo:focus-visible,
@@ -184,7 +255,9 @@
   outline-offset: 2px;
 }
 
-/* BADGES */
+/* =========================================
+   BADGES
+========================================= */
 
 .badge,
 .bottomBadge {
@@ -205,9 +278,15 @@
   font-weight: 700;
   line-height: 17px;
   text-align: center;
+
+  z-index: 2;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
-/* SEARCH PANEL */
+/* =========================================
+   SEARCH PANEL
+========================================= */
 
 .searchPanel {
   position: fixed;
@@ -293,7 +372,9 @@
   height: 18px;
 }
 
-/* SEARCH SUGGESTIONS */
+/* =========================================
+   SEARCH SUGGESTIONS
+========================================= */
 
 .suggest {
   margin-top: 14px;
@@ -340,351 +421,9 @@
   }
 }
 
-/* BOTTOM NAV - DESKTOP HIDDEN */
-
-.bottomNav {
-  display: none;
-}
-
-/* TABLET */
-
-@media (max-width: 900px) {
-  .nav {
-    top: 14px;
-    padding: 0 14px;
-  }
-
-  .pill {
-    height: 46px;
-    padding: 0 14px;
-  }
-
-  .logo {
-    height: 48px;
-    padding: 0 12px;
-  }
-
-  .logoImage {
-    height: 38px;
-    max-width: 155px;
-  }
-
-  .icons {
-    gap: 6px;
-    padding: 0 10px;
-  }
-
-  .searchPanel {
-    top: 72px;
-    right: 14px;
-  }
-}
-
-/* MOBILE */
-
-@media (max-width: 600px) {
-  /* Hide top Account and Cart, keep Search */
-  .icons > a {
-    display: none;
-  }
-
-  .nav {
-    top: max(10px, env(safe-area-inset-top));
-    padding: 0 10px;
-    gap: 7px;
-  }
-
-  .pill {
-    height: 44px;
-    padding: 0 11px;
-  }
-
-  .shopBtn {
-    width: 44px;
-    height: 44px;
-    padding: 0;
-  }
-
-  .shopText,
-  .chev {
-    display: none;
-  }
-
-  .menuIcon {
-    display: block;
-  }
-
-  .logo {
-    height: 44px;
-    padding: 0 8px;
-  }
-
-  .logoImage {
-    height: 34px;
-    max-width: 125px;
-  }
-
-  .icons {
-    height: 44px;
-    gap: 2px;
-    padding: 0 6px;
-  }
-
-  .iconBtn {
-    width: 34px;
-    height: 40px;
-  }
-
-  .badge {
-    top: 0;
-    right: -2px;
-  }
-
-  /* SEARCH PANEL */
-  .searchPanel {
-    top: calc(max(10px, env(safe-area-inset-top)) + 52px);
-    right: 10px;
-    left: 10px;
-    width: auto;
-    padding: 10px;
-  }
-
-  .searchForm input {
-    font-size: 16px;
-  }
-
-  /* MOBILE BOTTOM NAV */
-  .bottomNav {
-    position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: max(10px, env(safe-area-inset-bottom));
-
-    z-index: 500;
-
-    height: 66px;
-    padding: 5px 7px;
-
-    display: flex;
-    align-items: center;
-    justify-content: space-around;
-
-    border-radius: 23px;
-
-    background: #1d2521;
-    box-shadow: 0 8px 28px rgba(29, 37, 33, 0.28);
-  }
-
-  .bottomItem {
-    position: relative;
-
-    min-width: 0;
-    flex: 1;
-    height: 100%;
-
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-
-    gap: 3px;
-    border-radius: 15px;
-
-    color: rgba(255, 255, 255, 0.68);
-    text-decoration: none;
-
-    font-family: 'DM Sans', sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-
-    transition:
-      color 0.2s ease,
-      background 0.2s ease;
-
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .bottomItem svg {
-    width: 21px;
-    height: 21px;
-  }
-
-  .bottomActive {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.14);
-  }
-
-  .bottomIconWrap {
-    position: relative;
-    display: grid;
-    place-items: center;
-  }
-
-  .bottomBadge {
-    top: -6px;
-    right: -9px;
-  }
-}
-
-/* SMALL MOBILE */
-
-@media (max-width: 360px) {
-  .nav {
-    padding: 0 6px;
-    gap: 5px;
-  }
-
-  .shopBtn {
-    width: 40px;
-    height: 40px;
-  }
-
-  .logo {
-    height: 40px;
-    padding: 0 6px;
-  }
-
-  .logoImage {
-    height: 30px;
-    max-width: 110px;
-  }
-
-  .icons {
-    height: 40px;
-    padding: 0 4px;
-  }
-
-  .iconBtn {
-    width: 30px;
-  }
-
-  .searchPanel {
-    top: calc(max(10px, env(safe-area-inset-top)) + 48px);
-    right: 6px;
-    left: 6px;
-  }
-
-  .bottomNav {
-    left: 8px;
-    right: 8px;
-    height: 62px;
-  }
-
-  .bottomItem {
-    font-size: 10px;
-  }
-}
-
-/* REDUCED MOTION */
-
-@media (prefers-reduced-motion: reduce) {
-  .bottomItem,
-  .chev,
-  .iconBtn,
-  .searchForm,
-  .chips a {
-    transition: none;
-  }
-}
-
-/* Navbar logo size and spacing adjustment */
-
-.logo {
-  padding-left: 26px;
-  padding-right: 26px;
-}
-
-.logoImage {
-  height: 38px;
-  max-width: 160px;
-}
-
-@media (max-width: 900px) {
-  .logo {
-    padding-left: 20px;
-    padding-right: 20px;
-  }
-
-  .logoImage {
-    height: 34px;
-    max-width: 140px;
-  }
-}
-
-@media (max-width: 600px) {
-  .logo {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-
-  .logoImage {
-    height: 29px;
-    max-width: 115px;
-  }
-}
-
-@media (max-width: 360px) {
-  .logo {
-    padding-left: 11px;
-    padding-right: 11px;
-  }
-
-  .logoImage {
-    height: 26px;
-    max-width: 105px;
-  }
-}
-@media (max-width: 600px) {
-  /* Hide top Account and Cart, but keep Wishlist and Search */
-  .icons > a:not([href="/wishlist"]) {
-    display: none;
-  }
-}
-
-/* WISHLIST + CART BADGES */
-
-.icons .iconBtn {
-  flex-shrink: 0;
-}
-
-.badge,
-.bottomBadge {
-  z-index: 2;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-/* Heart icon hover */
-
-@media (hover: hover) {
-  .iconBtn:hover svg {
-    color: #2f4a3c;
-  }
-}
-
-/* Mobile wishlist and cart icon positioning */
-
-.bottomIconWrap {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-
-.bottomBadge {
-  top: -6px;
-  right: -9px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: #a3382f;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 17px;
-  text-align: center;
-}
-/* LIVE SEARCH RESULTS */
+/* =========================================
+   LIVE SEARCH RESULTS
+========================================= */
 
 .liveResults {
   width: 100%;
@@ -777,7 +516,159 @@
   background: #444;
 }
 
+/* =========================================
+   DESKTOP BOTTOM NAV HIDDEN
+========================================= */
+
+.bottomNav {
+  display: none;
+}
+
+/* =========================================
+   TABLET
+========================================= */
+
+@media (max-width: 900px) {
+  .nav {
+    top: 14px;
+    padding: 0 14px;
+  }
+
+  .pill {
+    height: 46px;
+    padding: 0 14px;
+  }
+
+  .logo {
+    height: 48px;
+    padding: 0 20px;
+  }
+
+  .logoImage {
+    height: 34px;
+    max-width: 140px;
+  }
+
+  .icons {
+    gap: 6px;
+    padding: 0 10px;
+  }
+
+  .aiButton {
+    height: 36px;
+    padding: 0 9px;
+    gap: 5px;
+    font-size: 11px;
+  }
+
+  .aiButtonIcon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .searchPanel {
+    top: 72px;
+    right: 14px;
+  }
+}
+
+/* =========================================
+   MOBILE
+========================================= */
+
 @media (max-width: 600px) {
+  .nav {
+    top: max(10px, env(safe-area-inset-top));
+    padding: 0 10px;
+    gap: 7px;
+  }
+
+  .pill {
+    height: 44px;
+    padding: 0 11px;
+  }
+
+  /* SHOP BUTTON */
+
+  .shopBtn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .shopText,
+  .chev {
+    display: none;
+  }
+
+  .menuIcon {
+    display: block;
+  }
+
+  /* LOGO */
+
+  .logo {
+    height: 44px;
+    padding: 0 14px;
+  }
+
+  .logoImage {
+    height: 29px;
+    max-width: 115px;
+  }
+
+  /* ICONS */
+
+  .icons {
+    height: 44px;
+    gap: 3px;
+    padding: 0 6px;
+  }
+
+  .iconBtn {
+    width: 34px;
+    height: 40px;
+  }
+
+  /* Hide top Account and Cart, keep Wishlist and Search */
+  .icons > a:not([href="/wishlist"]) {
+    display: none;
+  }
+
+  .badge {
+    top: 0;
+    right: -2px;
+  }
+
+  /* APNA AI BUTTON */
+
+  .aiButton {
+    height: 36px;
+    padding: 0 7px;
+    gap: 4px;
+    font-size: 10px;
+    letter-spacing: 0.2px;
+  }
+
+  .aiButtonIcon {
+    width: 25px;
+    height: 25px;
+  }
+
+  /* SEARCH PANEL */
+
+  .searchPanel {
+    top: calc(max(10px, env(safe-area-inset-top)) + 52px);
+    right: 10px;
+    left: 10px;
+    width: auto;
+    padding: 10px;
+  }
+
+  .searchForm input {
+    font-size: 16px;
+  }
+
   .liveResults {
     max-height: 320px;
   }
@@ -789,5 +680,230 @@
   .searchResult img {
     width: 48px;
     height: 58px;
+  }
+
+  /* MOBILE BOTTOM NAV */
+
+  .bottomNav {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+
+    z-index: 500;
+
+    height: 66px;
+    padding: 5px 7px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+
+    border-radius: 23px;
+
+    background: #1d2521;
+    box-shadow: 0 8px 28px rgba(29, 37, 33, 0.28);
+  }
+
+  .bottomItem {
+    position: relative;
+
+    min-width: 0;
+    flex: 1;
+    height: 100%;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    gap: 3px;
+    border-radius: 15px;
+
+    color: rgba(255, 255, 255, 0.68);
+    text-decoration: none;
+
+    font-family: 'DM Sans', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+
+    transition:
+      color 0.2s ease,
+      background 0.2s ease;
+
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bottomItem svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .bottomActive {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  .bottomIconWrap {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .bottomBadge {
+    top: -6px;
+    right: -9px;
+  }
+}
+
+/* =========================================
+   SMALL MOBILE
+========================================= */
+
+@media (max-width: 360px) {
+  .nav {
+    padding: 0 6px;
+    gap: 5px;
+  }
+
+  .shopBtn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .logo {
+    height: 40px;
+    padding: 0 11px;
+  }
+
+  .logoImage {
+    height: 26px;
+    max-width: 105px;
+  }
+
+  .icons {
+    height: 40px;
+    padding: 0 4px;
+    gap: 2px;
+  }
+
+  .iconBtn {
+    width: 29px;
+  }
+
+  .aiButton {
+    height: 34px;
+    padding: 0 5px;
+    gap: 3px;
+    font-size: 9px;
+  }
+
+  .aiButtonIcon {
+    width: 23px;
+    height: 23px;
+  }
+
+  .searchPanel {
+    top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+    right: 6px;
+    left: 6px;
+  }
+
+  .bottomNav {
+    left: 8px;
+    right: 8px;
+    height: 62px;
+  }
+
+  .bottomItem {
+    font-size: 10px;
+  }
+}
+
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .bottomItem,
+  .chev,
+  .iconBtn,
+  .searchForm,
+  .chips a,
+  .aiButton {
+    transition: none;
+  }
+}
+/* APNA AI - ONLY PNG ICON */
+
+.aiButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 36px;
+  height: 40px;
+  padding: 0;
+  margin: 0;
+
+  border: none !important;
+  outline: none;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+
+  cursor: pointer;
+  flex-shrink: 0;
+
+  transition: transform 0.2s ease;
+}
+
+.aiButton:hover {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  transform: scale(1.1);
+}
+
+.aiButton:active {
+  transform: scale(0.92);
+}
+
+.aiButtonIcon {
+  display: block;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.aiButton span {
+  display: none;
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .aiButton {
+    width: 34px;
+    height: 40px;
+    padding: 0;
+  }
+
+  .aiButtonIcon {
+    width: 31px;
+    height: 31px;
+  }
+}
+
+@media (max-width: 360px) {
+  .aiButton {
+    width: 30px;
+  }
+
+  .aiButtonIcon {
+    width: 28px;
+    height: 28px;
   }
 }
