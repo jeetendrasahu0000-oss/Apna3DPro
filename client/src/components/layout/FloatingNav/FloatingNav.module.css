@@ -1,4 +1,3 @@
-
 /*
   Palette
   ink    #1d2521
@@ -185,66 +184,61 @@
 }
 
 /* =========================================
-   APNA AI BUTTON
+   APNA AI BUTTON (animated canvas orb)
 ========================================= */
 
 .aiButton {
-  position: relative;
-
   display: inline-flex;
   align-items: center;
   justify-content: center;
 
-
+  width: 38px;
   height: 40px;
+  padding: 0;
+  margin: 0;
 
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
 
-  flex-shrink: 0;
-
-
-
-  
-
-
-
-
-  font-size: 12px;
-
-
- 
   cursor: pointer;
-
-
-
-
-}
-
-
-
-
-
-
-.aiButtonIcon {
-  display: block;
-
-  width: 29px;
-  height: 29px;
-
   flex-shrink: 0;
 
-  object-fit: contain;
- 
+  transition: transform 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
+.aiButton .aiOrb {
+  display: block;
+  width: 36px !important;
+  height: 36px !important;
+  filter: drop-shadow(0 3px 7px rgba(170, 150, 255, 0.45));
+  transition: filter 0.25s ease;
+}
 
+@media (hover: hover) {
+  .aiButton:hover {
+    transform: scale(1.1);
+  }
+}
 
+.aiButton:active {
+  transform: scale(0.92);
+}
 
+/* glow while the assistant is open */
+.aiButtonActive .aiOrb {
+  filter: drop-shadow(0 0 9px rgba(170, 150, 255, 0.85));
+}
 
 /* =========================================
    FOCUS STATES
 ========================================= */
 
 .iconBtn:focus-visible,
+.aiButton:focus-visible,
 .shopBtn:focus-visible,
 .logo:focus-visible,
 .bottomItem:focus-visible,
@@ -555,15 +549,13 @@
   }
 
   .aiButton {
-    height: 36px;
-    padding: 0 9px;
-    gap: 5px;
-    font-size: 11px;
+    width: 36px;
+    height: 38px;
   }
 
-  .aiButtonIcon {
-    width: 26px;
-    height: 26px;
+  .aiButton .aiOrb {
+    width: 33px !important;
+    height: 33px !important;
   }
 
   .searchPanel {
@@ -643,16 +635,13 @@
   /* APNA AI BUTTON */
 
   .aiButton {
-    height: 36px;
-    padding: 0 7px;
-    gap: 4px;
-    font-size: 10px;
-    letter-spacing: 0.2px;
+    width: 34px;
+    height: 40px;
   }
 
-  .aiButtonIcon {
-    width: 25px;
-    height: 25px;
+  .aiButton .aiOrb {
+    width: 31px !important;
+    height: 31px !important;
   }
 
   /* SEARCH PANEL */
@@ -792,15 +781,12 @@
   }
 
   .aiButton {
-    height: 34px;
-    padding: 0 5px;
-    gap: 3px;
-    font-size: 9px;
+    width: 30px;
   }
 
-  .aiButtonIcon {
-    width: 23px;
-    height: 23px;
+  .aiButton .aiOrb {
+    width: 28px !important;
+    height: 28px !important;
   }
 
   .searchPanel {
@@ -830,80 +816,8 @@
   .iconBtn,
   .searchForm,
   .chips a,
-  .aiButton {
+  .aiButton,
+  .aiButton .aiOrb {
     transition: none;
-  }
-}
-/* APNA AI - ONLY PNG ICON */
-
-.aiButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  width: 36px;
-  height: 40px;
-  padding: 0;
-  margin: 0;
-
-  border: none !important;
-  outline: none;
-  border-radius: 0;
-  background: transparent !important;
-  box-shadow: none !important;
-
-  cursor: pointer;
-  flex-shrink: 0;
-
-  transition: transform 0.2s ease;
-}
-
-.aiButton:hover {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  transform: scale(1.1);
-}
-
-.aiButton:active {
-  transform: scale(0.92);
-}
-
-.aiButtonIcon {
-  display: block;
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-
-.aiButton span {
-  display: none;
-}
-
-/* Mobile */
-@media (max-width: 600px) {
-  .aiButton {
-    width: 34px;
-    height: 40px;
-    padding: 0;
-  }
-
-  .aiButtonIcon {
-    width: 31px;
-    height: 31px;
-  }
-}
-
-@media (max-width: 360px) {
-  .aiButton {
-    width: 30px;
-  }
-
-  .aiButtonIcon {
-    width: 28px;
-    height: 28px;
   }
 }

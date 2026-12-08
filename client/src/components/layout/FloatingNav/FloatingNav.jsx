@@ -11,8 +11,8 @@ import styles from './FloatingNav.module.css';
 import { CATEGORIES } from '../../../data/categories.js';
 import { getWishlistCount, subscribeWishlist } from '../../../utils/wishlist.js';
 
-import AIAssistant from '../AIAssistant/AIAssistant';
-import aiIcon from '../../../assets/ai.png';
+// AuraOrb is the same animated canvas orb used inside the assistant
+import AIAssistant, { AuraOrb } from '../AIAssistant/AIAssistant';
 
 const CART_KEY = 'apna-cart';
 
@@ -517,10 +517,12 @@ export default function FloatingNav({ cartCount = 0 }) {
         {/* NAVIGATION ICONS */}
         <div className={`${styles.pill} ${styles.icons}`}>
 
-          {/* APNA AI BUTTON */}
+          {/* APNA AI BUTTON: animated canvas orb */}
           <button
             type="button"
-            className={styles.aiButton}
+            className={`${styles.aiButton} ${
+              aiOpen ? styles.aiButtonActive : ''
+            }`}
             onClick={() => {
               setSearchOpen(false);
               setOpen(false);
@@ -528,14 +530,9 @@ export default function FloatingNav({ cartCount = 0 }) {
             }}
             aria-label="Open APNA AI Assistant"
             aria-expanded={aiOpen}
+            title="Ask APNA AI"
           >
-            <img
-              src={aiIcon}
-              alt=""
-              className={styles.aiButtonIcon}
-            />
-
-           
+            <AuraOrb size={36} className={styles.aiOrb} />
           </button>
 
           {/* SEARCH */}
