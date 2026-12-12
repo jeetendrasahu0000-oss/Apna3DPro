@@ -62,9 +62,9 @@ export default function AdminProducts() {
       setError('');
 
       const params = new URLSearchParams({
-        page: String(page),
-        limit: '20',
-      });
+  page: String(page),
+  limit: '10000',
+});
 
       if (search.trim()) {
         params.set('search', search.trim());
