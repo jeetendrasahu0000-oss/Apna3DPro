@@ -154,6 +154,7 @@
   min-height: 0;
   padding: 16px 14px;
   overflow-y: auto;
+  overscroll-behavior: contain; /* chat scroll hone par peeche ka page na hile */
 
   background:
     radial-gradient(circle at 50% -10%, color-mix(in srgb, var(--a-pink) 28%, transparent), transparent 55%),
@@ -743,13 +744,20 @@
     padding: 0;
     align-items: flex-end;
     justify-content: center;
+    overscroll-behavior: none;
   }
 
   .chatWindow {
     width: 100%;
     height: min(700px, 92dvh);
+    max-height: 100%; /* keyboard khulne par overlay chhota hota hai, window usi ke andar rahe */
     border-radius: 20px 20px 0 0;
     border-bottom: 0;
+  }
+
+  /* iOS Safari 16px se chhote input par auto-zoom karta hai, isliye 16px */
+  .inputWrapper textarea {
+    font-size: 16px;
   }
 
   .productCard {

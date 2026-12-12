@@ -1,5 +1,7 @@
-import ai from '../config/gemini.js';
+import crypto from 'crypto';
 import mongoose from 'mongoose';
+
+import ai from '../config/gemini.js';
 
 import Product from '../models/Product.js';
 import Category from '../models/Category.js';
@@ -7,9 +9,21 @@ import Subcategory from '../models/Subcategory.js';
 import Order from '../models/Order.js';
 
 /*
-  NOTE: for order tracking and account answers, the /ai/chat route must run an
-  OPTIONAL auth middleware, so that req.user is filled when the customer is
-  logged in (and the route still works when they are not).
+  NOTES
+
+  1. The /ai/chat route must run the OPTIONAL auth middleware (optionalProtect),
+     so req.user is filled when the customer is logged in and the route still
+     works for guests.
+
+  2. GUEST ORDERS
+     Guests have no account. Their orders are protected by a secret access token.
+     The frontend sends [{ orderId, token }] (read from localStorage, using the
+     existing `guest-order-ids` / `guest-order-token-${orderId}` convention) and
+     this controller only shows an order when SHA-256(token) matches the hash
+     stored on that order. An order ID alone never reveals anything.
+
+  3. Set GUEST_TOKEN_HASH_FIELDS below to the field name(s) your Order model
+     uses for the stored SHA-256 hash of the guest access token.
 */
 
 const MODEL = 'gemini-3.5-flash-lite';
@@ -27,6 +41,16 @@ const MAX_PRODUCT_LIMIT = 24;
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_ITEMS = 10;
 const MAX_HISTORY_TEXT = 2000;
+
+const MAX_GUEST_ORDERS = 10;
+
+// Field(s) on the Order model that store the SHA-256 hash of the guest token.
+// The first one that has a value is used. Keep only the name(s) your schema uses.
+const GUEST_TOKEN_HASH_FIELDS = [
+  'guestTokenHash',
+  'guestAccessTokenHash',
+  'guestOrderTokenHash',
+];
 
 // =============================================
 // SYSTEM INSTRUCTION
@@ -50,14 +74,21 @@ NEVER REFUSE, ALWAYS HELP
 - Fashion, styling, size/fit and fabric-care advice is welcome (general knowledge is fine),
   but product names, prices, stock, sizes and colours must come ONLY from backend data.
 
+GUEST SHOPPING
+- Customers can browse, add to cart and buy WITHOUT creating an account or logging in.
+  Never tell a customer they must login or register before buying.
+- Login and signup are optional. Mention them only as a convenience (order history in one place).
+
 ACCURACY
 - Never invent product names, prices, stock, sizes, colours, offers or order details.
 - Never promise delivery dates. Use only dates supplied by the backend.
-- Orders and account details: use only what the backend supplied for THIS logged-in customer.
+- Orders and account details: use only what the backend supplied for THIS customer.
 
 SAFETY (the only things you must not do)
 - Never ask for or repeat OTP, password, CVV, card number or UPI PIN.
-- Never reveal any other customer's information.
+- Never ask for, show or repeat a guest order access token or key.
+- Never reveal any other customer's information, and never show an order that the
+  backend did not supply.
 
 STYLE
 - Friendly, short and clear. Plain text only (no markdown tables or headings).
@@ -79,13 +110,22 @@ PAGES: Home /, Shop /shop, Search /search, Product /product/:slug, Cart /cart,
 Checkout /checkout, Account /account, Wishlist /wishlist, Contact /contact,
 Login /login, Signup /signup
 
-REGISTRATION: full name, Indian mobile number, OTP verification, or Google signup.
-LOGIN: registered mobile number with OTP, or Google login.
+GUEST CHECKOUT (NO LOGIN NEEDED): customers can browse, search, add to cart, change
+quantity, and place an order without an account. The cart is kept even after a page refresh.
+Checkout asks for full name, mobile number, email (if required), complete delivery address,
+city, state, PIN code and an optional landmark.
+Guest orders can be tracked on the same phone or browser where they were placed, because
+the order is protected by a private access key saved on that device. The customer should keep
+the order confirmation and not clear browser data. If it is lost, contact support with the order details.
+
+REGISTRATION (OPTIONAL): full name, Indian mobile number, OTP verification, or Google signup.
+LOGIN (OPTIONAL): registered mobile number with OTP, or Google login. Logged-in customers
+can see all their orders together in their account.
 
 SHOPPING: browse or search products, open product details, choose available options,
-add to cart, checkout.
+add to cart, checkout (as guest or logged in).
 
-PAYMENT: Cash on Delivery, Razorpay online payment.
+PAYMENT: Cash on Delivery, Razorpay online payment. Both work for guests and logged-in customers.
 
 SHIPPING: processing 1-3 business days. Estimated delivery 4-8 business days after dispatch.
 Remote locations may take longer. Actual delivery depends on courier and PIN code.
@@ -170,6 +210,56 @@ const detectLanguage = (text) => {
 const L = (lang, en, hl) => (lang === 'hl' ? hl : en);
 
 // =============================================
+// GUEST ORDER SECURITY
+// =============================================
+
+const sha256 = (value) =>
+  crypto.createHash('sha256').update(String(value)).digest('hex');
+
+// constant-time comparison of two hex strings
+const safeEqualHex = (a, b) => {
+  try {
+    const left = Buffer.from(String(a).toLowerCase(), 'hex');
+    const right = Buffer.from(String(b).toLowerCase(), 'hex');
+
+    return (
+      left.length > 0 &&
+      left.length === right.length &&
+      crypto.timingSafeEqual(left, right)
+    );
+  } catch {
+    return false;
+  }
+};
+
+/*
+  Accepts [{ orderId, token }] from the request body. Anything that does not
+  look like a valid order ID + token pair is dropped before touching the database.
+*/
+const sanitizeGuestOrders = (input) => {
+  if (!Array.isArray(input)) return [];
+
+  const seen = new Set();
+  const result = [];
+
+  for (const item of input) {
+    if (result.length >= MAX_GUEST_ORDERS) break;
+
+    const orderId = String(item?.orderId || '').trim();
+    const token = String(item?.token || '').trim();
+
+    if (!/^[a-f0-9]{24}$/i.test(orderId)) continue;
+    if (!/^[A-Za-z0-9_\-.~+/=]{16,256}$/.test(token)) continue;
+    if (seen.has(orderId)) continue;
+
+    seen.add(orderId);
+    result.push({ orderId, token });
+  }
+
+  return result;
+};
+
+// =============================================
 // CACHED CATEGORY DATA (fast, error-safe)
 // =============================================
 
@@ -233,12 +323,12 @@ const STOP_WORDS = new Set([
   'up', 'to', 'within', 'rs', 'rupees', 'rupee', 'inr', 'price', 'prices', 'cost', 'budget',
   'best', 'seller', 'sellers', 'selling', 'new', 'arrival', 'arrivals', 'latest', 'featured',
   'available', 'do', 'you', 'have', 'get', 'give', 'list', 'all', 'is', 'are', 'can', 'could',
-  'what', 'which', 'how', 'show', 'display', 'with', 'of', 'in', 'on', 'my', 'and', 'or',
+  'what', 'which', 'how', 'display', 'with', 'of', 'in', 'on', 'my', 'and', 'or',
   'from', 'starting', 'between', 'beech', 'bich', 'range', 'your', 'status', 'tak', 'se', 'kam', 'andar', 'upar', 'zyada',
   'kya', 'hai', 'hain', 'mujhe', 'chahiye', 'chaiye', 'dikhao', 'dikhaiye', 'dikha', 'batao',
   'bataiye', 'dedo', 'de', 'ka', 'ki', 'ke', 'ko', 'mein', 'aur', 'kuch', 'koi', 'wala',
   'wali', 'wale', 'ek', 'mera', 'meri', 'mere', 'categories', 'categorie', 'category',
-  'collection', 'collections', 'wear', 'men', 'mens', 'man', 'for', 'sab', 'saare', 'sabhi',
+  'collection', 'collections', 'wear', 'men', 'mens', 'man', 'sab', 'saare', 'sabhi',
   'दिखाओ', 'दिखाइए', 'चाहिए', 'खरीदना', 'प्रोडक्ट', 'मुझे', 'कुछ', 'का', 'की', 'के', 'में', 'और',
 ]);
 
@@ -428,6 +518,10 @@ const PRODUCT_ASK_RE =
 const STOCK_RE = /\b(in ?stock|available hai|stock mein|stock me|available\?|mil jayega|milega)\b/i;
 
 const POLICY_TOPICS = [
+  {
+    key: 'guest',
+    re: /\b(guest|without (?:login|log in|an account|account|registration|registering|signing up|sign up)|no login|bina (?:login|account|register|registration)|login (?:ke )?bina|account (?:ke )?bina|register kiye bina)\b/i,
+  },
   { key: 'shipping', re: /\b(ship(?:ping)?|deliver(?:y|ed)?|dispatch|courier|kitne din|kab tak|delivery time|delivery charge)\b/i },
   { key: 'returns', re: /\b(return|refund|exchange|replace(?:ment)?|wapas|cancel(?:lation)?)\b/i },
   { key: 'payment', re: /\b(pay(?:ment)?|cod|cash on delivery|razorpay|upi|card|online payment)\b/i },
@@ -493,10 +587,15 @@ const analyseMessage = (message, categories, subcategories) => {
 
   const hasProductWord = tokens.some((token) => PRODUCT_WORDS.has(token.word));
 
-  const policyTopics =
+  let policyTopics =
     !isOrderTracking && !isAccountRequest
       ? POLICY_TOPICS.filter((topic) => topic.re.test(lower)).map((topic) => topic.key)
       : [];
+
+  // "buy without login" is a guest question, not a login/signup question
+  if (policyTopics.includes('guest')) {
+    policyTopics = policyTopics.filter((key) => key !== 'account');
+  }
 
   const looksLikeProductAsk =
     Boolean(matchedCategory) ||
@@ -671,6 +770,9 @@ const mergeAiIntent = (filters, aiIntent, categories, subcategories) => {
 
 const PRODUCT_FIELDS = ['name', 'title', 'description', 'brand', 'category', 'type', 'slug'];
 
+const PRODUCT_SELECT =
+  'name title slug description price discountPrice pricePerPiece brand type category categoryId subcategoryId colors sizes variants stock images primaryImage isBestSeller rating numReviews createdAt';
+
 const getFinalPriceExpression = () => ({
   $cond: [
     {
@@ -825,44 +927,23 @@ const formatProduct = (product) => {
 };
 
 const buildSort = (filters) => {
-  const finalPriceExpr = getFinalPriceExpression();
-
   switch (filters.sort) {
-    case 'price_asc':
-      return { finalPrice: 1 };
-    case 'price_desc':
-      return { finalPrice: -1 };
     case 'newest':
       return { createdAt: -1 };
     case 'bestseller':
-      return { isBestSeller: -1, createdAt: -1 };
     default:
       return { isBestSeller: -1, createdAt: -1 };
   }
 };
 
 const runProductQuery = async (filters, opts, ctx, limit) => {
-  const query = Product.find({
-    $and: buildConditions(filters, opts, ctx),
-  })
-    .select(
-      'name title slug description price discountPrice pricePerPiece brand type category categoryId subcategoryId colors sizes variants stock images primaryImage isBestSeller rating numReviews createdAt'
-    )
-    .populate('categoryId', 'name slug')
-    .populate('subcategoryId', 'name slug')
-    .limit(limit);
+  const match = { $and: buildConditions(filters, opts, ctx) };
 
-  const sort = buildSort(filters);
-
+  // price sorting needs the computed final price, so it uses an aggregation
   if (filters.sort === 'price_asc' || filters.sort === 'price_desc') {
-    // sort by computed final price using aggregation-friendly sort on the same expression
     const products = await Product.aggregate([
-      { $match: { $and: buildConditions(filters, opts, ctx) } },
-      {
-        $addFields: {
-          finalPrice: getFinalPriceExpression(),
-        },
-      },
+      { $match: match },
+      { $addFields: { finalPrice: getFinalPriceExpression() } },
       {
         $sort:
           filters.sort === 'price_asc'
@@ -873,12 +954,8 @@ const runProductQuery = async (filters, opts, ctx, limit) => {
     ]);
 
     // populate categories/subcategories manually
-    const categoryIds = products
-      .map((p) => p.categoryId)
-      .filter(Boolean);
-    const subcategoryIds = products
-      .map((p) => p.subcategoryId)
-      .filter(Boolean);
+    const categoryIds = products.map((p) => p.categoryId).filter(Boolean);
+    const subcategoryIds = products.map((p) => p.subcategoryId).filter(Boolean);
 
     const [cats, subs] = await Promise.all([
       Category.find({ _id: { $in: categoryIds } }).select('name slug').lean(),
@@ -897,7 +974,13 @@ const runProductQuery = async (filters, opts, ctx, limit) => {
     );
   }
 
-  const products = await query.sort(sort).lean();
+  const products = await Product.find(match)
+    .select(PRODUCT_SELECT)
+    .populate('categoryId', 'name slug')
+    .populate('subcategoryId', 'name slug')
+    .sort(buildSort(filters))
+    .limit(limit)
+    .lean();
 
   return products.map(formatProduct);
 };
@@ -1006,7 +1089,7 @@ const formatAddress = (address) => {
   if (typeof address === 'string') return address;
 
   return [
-    address.name,
+    address.name || address.fullName,
     address.addressLine1 || address.address || address.street || address.line1,
     address.addressLine2 || address.line2,
     address.landmark,
@@ -1033,6 +1116,10 @@ const getCustomerAccount = (user) => ({
     : [],
 });
 
+/*
+  Only safe, display-ready fields are picked here. The guest token hash and any
+  other internal field are never copied into the result.
+*/
 const mapOrder = (order) => {
   const payment = order.payment;
 
@@ -1047,6 +1134,8 @@ const mapOrder = (order) => {
   return {
     orderId: String(order._id),
     shortId: String(order._id).slice(-8).toUpperCase(),
+    orderNumber: str(order.challanNo),
+    isGuest: !order.user,
     status: order.orderStatus || order.status || 'pending',
     total: safeNumber(order.total ?? order.totalAmount ?? order.grandTotal),
     orderDate: order.createdAt,
@@ -1067,6 +1156,9 @@ const mapOrder = (order) => {
   };
 };
 
+const byNewest = (a, b) =>
+  new Date(b.orderDate || 0) - new Date(a.orderDate || 0);
+
 const getCustomerOrders = async (userId) => {
   const orders = await Order.find({ user: userId })
     .sort({ createdAt: -1 })
@@ -1075,6 +1167,54 @@ const getCustomerOrders = async (userId) => {
 
   return orders.map(mapOrder);
 };
+
+/*
+  Guest orders: an order is returned ONLY when
+    1. it really is a guest order (no user attached), and
+    2. SHA-256(token sent by the browser) equals the hash stored on the order.
+  An order ID without the matching token never returns anything.
+*/
+const getVerifiedGuestOrders = async (guestOrders) => {
+  if (!guestOrders.length) return [];
+
+  const tokenByOrder = new Map(
+    guestOrders.map((item) => [item.orderId, item.token])
+  );
+
+  const docs = await Order.find({
+    _id: { $in: guestOrders.map((item) => item.orderId) },
+    user: null,
+  })
+    .select(GUEST_TOKEN_HASH_FIELDS.map((field) => `+${field}`).join(' '))
+    .lean();
+
+  return docs
+    .filter((doc) => {
+      const storedHash = GUEST_TOKEN_HASH_FIELDS.map((field) => doc[field]).find(Boolean);
+      const token = tokenByOrder.get(String(doc._id));
+
+      if (!storedHash || !token) return false;
+
+      return safeEqualHex(sha256(token), storedHash);
+    })
+    .map(mapOrder)
+    .sort(byNewest);
+};
+
+const mergeOrders = (...lists) => {
+  const unique = new Map();
+
+  lists.flat().forEach((order) => {
+    if (order && !unique.has(order.orderId)) unique.set(order.orderId, order);
+  });
+
+  return [...unique.values()].sort(byNewest);
+};
+
+const findOrderByRef = (orders, ref) =>
+  ref
+    ? orders.find((order) => order.orderId === ref || order.orderId.endsWith(ref)) || null
+    : null;
 
 // =============================================
 // READY-MADE REPLIES (instant, no AI call)
@@ -1090,11 +1230,11 @@ const supportLine = (lang) =>
 const loginPrompt = (lang, what) =>
   L(
     lang,
-    `Please login first at /login. As soon as you are logged in, I will show ${what} instantly.`,
-    `Pehle /login par login karein. Login hote hi main aapke ${what} turant dikha dunga.`
+    `Please login first at /login. As soon as you are logged in, I will show ${what} instantly. (You can still shop and place orders without logging in.)`,
+    `Pehle /login par login karein. Login hote hi main aapke ${what} turant dikha dunga. (Bina login ke bhi shopping aur order kar sakte hain.)`
   );
 
-const describeItems = (items, lang) =>
+const describeItems = (items) =>
   items
     .map((item) => {
       const options = [item.size, item.color].filter(Boolean).join(', ');
@@ -1105,7 +1245,7 @@ const describeItems = (items, lang) =>
 
 const orderBlock = (order, lang, full) => {
   const lines = [
-    `${L(lang, 'Order', 'Order')} #${order.shortId}`,
+    `${L(lang, 'Order', 'Order')} #${order.orderNumber || order.shortId}`,
     `${L(lang, 'Status', 'Status')}: ${titleCase(order.status)}`,
     order.orderDate ? `${L(lang, 'Placed on', 'Order date')}: ${formatDate(order.orderDate)}` : '',
     order.total !== null ? `${L(lang, 'Total', 'Total')}: ${formatMoney(order.total)}` : '',
@@ -1114,7 +1254,7 @@ const orderBlock = (order, lang, full) => {
   if (order.items.length) {
     lines.push(
       full
-        ? `${L(lang, 'Items', 'Items')}:\n   ${describeItems(order.items, lang)}`
+        ? `${L(lang, 'Items', 'Items')}:\n   ${describeItems(order.items)}`
         : `${L(lang, 'Items', 'Items')}: ${order.items
             .slice(0, 3)
             .map((item) => `${item.name} x${item.quantity}`)
@@ -1153,18 +1293,28 @@ const orderBlock = (order, lang, full) => {
   return lines.filter(Boolean).join('\n');
 };
 
+/*
+  `orders` holds only orders that were already authorised:
+  the logged-in customer's own orders and guest orders whose token was verified.
+*/
 const buildOrderReply = ({ lang, isLoggedIn, orders, orderRef, failed }) => {
-  if (!isLoggedIn) return loginPrompt(lang, L(lang, 'your orders', 'orders'));
-
-  if (failed) {
-    return L(
-      lang,
-      `I could not load your orders just now. Please try again in a moment. ${supportLine(lang)}`,
-      `Abhi aapke orders load nahi ho paaye. Thodi der baad dobara try karein. ${supportLine(lang)}`
-    );
-  }
-
   if (!orders.length) {
+    if (failed) {
+      return L(
+        lang,
+        `I could not load your orders just now. Please try again in a moment. ${supportLine(lang)}`,
+        `Abhi aapke orders load nahi ho paaye. Thodi der baad dobara try karein. ${supportLine(lang)}`
+      );
+    }
+
+    if (!isLoggedIn) {
+      return L(
+        lang,
+        `I could not find any order for you on this device. Guest orders can be tracked only on the phone or browser where they were placed, because each one is protected by a private access key. If you have an account, login at /login to see your orders. Otherwise contact support with your order details. ${supportLine(lang)}`,
+        `Is device par aapka koi order nahi mila. Guest orders sirf usi phone ya browser par track ho sakte hain jahan order kiya gaya tha, kyunki har order ek private access key se surakshit hota hai. Agar aapka account hai to /login karke apne orders dekhein. Warna order details ke saath support se sampark karein. ${supportLine(lang)}`
+      );
+    }
+
     return L(
       lang,
       `I could not find any order in your account yet. Browse /shop to place your first order. ${supportLine(lang)}`,
@@ -1172,37 +1322,35 @@ const buildOrderReply = ({ lang, isLoggedIn, orders, orderRef, failed }) => {
     );
   }
 
-  const matched = orderRef
-    ? orders.find((order) => order.orderId === orderRef || order.orderId.endsWith(orderRef))
-    : null;
+  const matched = findOrderByRef(orders, orderRef);
 
   if (matched) {
     return `${L(lang, 'Here are the full details of your order:', 'Ye rahi aapke order ki poori details:')}\n\n${orderBlock(matched, lang, true)}\n\n${supportLine(lang)}`;
   }
 
+  const shown = orders.slice(0, 10);
+
   const intro = orderRef
     ? L(
         lang,
-        'I could not find that exact order ID in your account, so here are your latest orders:',
-        'Ye order ID aapke account mein nahi mili, isliye ye rahe aapke latest orders:'
+        'I could not verify that exact order ID for you, so here are the orders I can show:',
+        'Ye order ID aapke liye verify nahi ho paayi, isliye jo orders main dikha sakta hoon wo ye hain:'
       )
     : L(
         lang,
-        `Here ${orders.length === 1 ? 'is your order' : `are your latest ${Math.min(orders.length, 5)} orders`}:`,
-        `Ye rahe aapke latest ${Math.min(orders.length, 5)} order(s):`
+        `Here ${shown.length === 1 ? 'is your order' : `are your latest ${shown.length} orders`}:`,
+        `Ye rahe aapke latest ${shown.length} order(s):`
       );
 
-  const shown = orders.slice(0, 5);
   const full = shown.length === 1;
-
   const blocks = shown.map((order) => orderBlock(order, lang, full)).join('\n\n');
 
   const hint =
     shown.length > 1
       ? `\n\n${L(
           lang,
-          'Send me an order number (for example #' + shown[0].shortId + ') and I will show its full details, address and tracking.',
-          'Kisi bhi order ki poori details, address aur tracking ke liye order number bhejein (jaise #' + shown[0].shortId + ').'
+          `Send me an order number (for example #${shown[0].shortId}) and I will show its full details, address and tracking.`,
+          `Kisi bhi order ki poori details, address aur tracking ke liye order number bhejein (jaise #${shown[0].shortId}).`
         )}`
       : '';
 
@@ -1224,7 +1372,7 @@ const buildAccountReply = ({ lang, isLoggedIn, account }) => {
     lines.push('', `${L(lang, 'Saved addresses', 'Saved addresses')}:`);
 
     account.addresses.forEach((address, index) => {
-      const tag = address.isDefault ? L(lang, ' (default)', ' (default)') : '';
+      const tag = address.isDefault ? ' (default)' : '';
       lines.push(
         `${index + 1}. ${[address.label, address.text, address.phone].filter(Boolean).join(' | ')}${tag}`
       );
@@ -1262,29 +1410,33 @@ const buildCategoryReply = ({ lang, categories, subcategories }) => {
 };
 
 const POLICY_ANSWERS = {
+  guest: {
+    en: `Yes, you can buy without creating an account or logging in. Browse /shop, add items to your cart (it stays saved even if you refresh), then go to /checkout and enter your name, mobile number, delivery address, city, state and PIN code. You can pay by Cash on Delivery or Razorpay. After ordering, keep your order confirmation: guest orders can be tracked on the same phone or browser, and you can ask me here to track it. Login and signup are completely optional.`,
+    hl: `Haan, bina account banaye ya login kiye bhi aap kharid sakte hain. /shop dekhein, items cart mein daalein (refresh karne par bhi cart bana rahta hai), phir /checkout par naam, mobile number, delivery address, city, state aur PIN code bharein. Payment Cash on Delivery ya Razorpay se kar sakte hain. Order ke baad order confirmation sambhal kar rakhein: guest order usi phone ya browser par track hota hai, aur aap mujhse yahin track karne ko keh sakte hain. Login aur signup bilkul optional hain.`,
+  },
   shipping: {
-    en: `Shipping: orders are processed in 1-3 business days. Estimated delivery is 4-8 business days after dispatch. Remote locations may take longer, and the exact time depends on the courier and your PIN code. You can follow your order from /account.`,
-    hl: `Shipping: order 1-3 business days mein process hota hai. Dispatch ke baad delivery lagbhag 4-8 business days mein hoti hai. Door-door ke areas mein zyada time lag sakta hai, aur exact time courier aur PIN code par depend karta hai. Order ko /account se track kar sakte hain.`,
+    en: `Shipping: orders are processed in 1-3 business days. Estimated delivery is 4-8 business days after dispatch. Remote locations may take longer, and the exact time depends on the courier and your PIN code. You can ask me to track your order right here.`,
+    hl: `Shipping: order 1-3 business days mein process hota hai. Dispatch ke baad delivery lagbhag 4-8 business days mein hoti hai. Door-door ke areas mein zyada time lag sakta hai, aur exact time courier aur PIN code par depend karta hai. Aap mujhse yahin apna order track karne ko keh sakte hain.`,
   },
   returns: {
     en: `Our standard policy is No Return / No Refund. If a product is damaged, defective or incorrect, send your order details and photographs to ${SUPPORT_EMAIL} or call ${SUPPORT_PHONE}. Such cases are reviewed as per applicable consumer laws.`,
     hl: `Hamari standard policy No Return / No Refund hai. Agar product damaged, defective ya galat aaya ho to order details aur photos ${SUPPORT_EMAIL} par bhejein ya ${SUPPORT_PHONE} par call karein. Aise cases applicable consumer laws ke hisaab se review kiye jaate hain.`,
   },
   payment: {
-    en: `You can pay with Cash on Delivery or online through Razorpay. Choose your option on the /checkout page. I will never ask for your OTP, CVV, card number or UPI PIN.`,
-    hl: `Aap Cash on Delivery ya Razorpay se online payment kar sakte hain. Option /checkout page par chunein. Main kabhi OTP, CVV, card number ya UPI PIN nahi maangta.`,
+    en: `You can pay with Cash on Delivery or online through Razorpay, with or without an account. Choose your option on the /checkout page. I will never ask for your OTP, CVV, card number or UPI PIN.`,
+    hl: `Aap account ke saath ya bina account ke Cash on Delivery ya Razorpay se online payment kar sakte hain. Option /checkout page par chunein. Main kabhi OTP, CVV, card number ya UPI PIN nahi maangta.`,
   },
   contact: {
     en: `You can reach us at ${SUPPORT_PHONE} or ${SUPPORT_EMAIL}, Monday to Saturday. The contact page is /contact.`,
     hl: `Aap humse ${SUPPORT_PHONE} ya ${SUPPORT_EMAIL} par Monday se Saturday sampark kar sakte hain. Contact page: /contact.`,
   },
   howToOrder: {
-    en: `To order: browse /shop or use search, open a product, choose the available options, add it to your cart, then go to /checkout and pay by COD or Razorpay. Tell me what you are looking for and I will show products right here.`,
-    hl: `Order karne ke liye: /shop dekhein ya search karein, product kholein, available options chunein, cart mein add karein, phir /checkout par COD ya Razorpay se payment karein. Aap bataiye kya chahiye, main yahin products dikha deta hoon.`,
+    en: `To order: browse /shop or use search, open a product, choose the available options, add it to your cart, then go to /checkout and pay by COD or Razorpay. No login is needed. Tell me what you are looking for and I will show products right here.`,
+    hl: `Order karne ke liye: /shop dekhein ya search karein, product kholein, available options chunein, cart mein add karein, phir /checkout par COD ya Razorpay se payment karein. Login ki zaroorat nahi hai. Aap bataiye kya chahiye, main yahin products dikha deta hoon.`,
   },
   account: {
-    en: `Signup: enter your full name and Indian mobile number, verify the OTP, or continue with Google (/signup). Login: use your registered mobile number with OTP, or Google (/login).`,
-    hl: `Signup: apna full name aur Indian mobile number daalein, OTP verify karein, ya Google se continue karein (/signup). Login: registered mobile number se OTP ya Google se login karein (/login).`,
+    en: `Account is optional. Signup: enter your full name and Indian mobile number, verify the OTP, or continue with Google (/signup). Login: use your registered mobile number with OTP, or Google (/login). An account keeps all your orders together in one place.`,
+    hl: `Account optional hai. Signup: apna full name aur Indian mobile number daalein, OTP verify karein, ya Google se continue karein (/signup). Login: registered mobile number se OTP ya Google se login karein (/login). Account se aapke saare orders ek jagah mil jaate hain.`,
   },
 };
 
@@ -1296,8 +1448,8 @@ const buildPolicyReply = (topics, lang) => {
 const buildWelcomeReply = (lang) =>
   L(
     lang,
-    'Welcome to APNA MENS WEAR! I can show you products and prices, explore categories, track your orders, show your account details and answer questions about delivery, payment and returns. What would you like to see?',
-    'APNA MENS WEAR mein aapka swagat hai! Main products aur prices dikha sakta hoon, categories dikha sakta hoon, aapke orders track kar sakta hoon, account details dikha sakta hoon aur delivery, payment aur return ke sawaalon ka jawab de sakta hoon. Aap kya dekhna chahenge?'
+    'Welcome to APNA MENS WEAR! I can show you products and prices, explore categories, track your orders (even if you bought without logging in), and answer questions about delivery, payment and returns. What would you like to see?',
+    'APNA MENS WEAR mein aapka swagat hai! Main products aur prices dikha sakta hoon, categories dikha sakta hoon, aapke orders track kar sakta hoon (bina login kiye gaye orders bhi), aur delivery, payment aur return ke sawaalon ka jawab de sakta hoon. Aap kya dekhna chahenge?'
   );
 
 const buildThanksReply = (lang) =>
@@ -1392,7 +1544,8 @@ Instructions:
    stock_relaxed, category_only, showcase, empty_catalogue). Explain this in one friendly
    sentence, never as a refusal.
 5. Never invent anything. If a detail is missing, say what is missing and offer the support contact.
-6. Never refuse. Keep it short.
+6. Customers can buy without logging in. Never say login is required to buy.
+7. Never refuse. Keep it short.
 `,
               },
             ],
@@ -1442,8 +1595,8 @@ const buildSuggestions = (filters, products, categories, lang) => {
 
   return L(
     lang,
-    ['Show best sellers', 'New arrivals', 'Track my order', 'Contact support'],
-    ['Best sellers dikhao', 'New arrivals', 'Order track karein', 'Support se baat karein']
+    ['Show best sellers', 'New arrivals', 'Track my order', 'Buy without login'],
+    ['Best sellers dikhao', 'New arrivals', 'Order track karein', 'Bina login order kaise karein']
   );
 };
 
@@ -1493,7 +1646,7 @@ export const chatWithAI = async (req, res) => {
   const requestId = new mongoose.Types.ObjectId().toString().slice(-8);
 
   try {
-    const { message, history = [] } = req.body || {};
+    const { message, history = [], guestOrders: rawGuestOrders } = req.body || {};
 
     if (typeof message !== 'string' || !message.trim()) {
       return res.status(400).json({
@@ -1511,6 +1664,7 @@ export const chatWithAI = async (req, res) => {
 
     const trimmed = message.trim();
     const safeHistory = sanitizeHistory(history);
+    const guestOrders = sanitizeGuestOrders(rawGuestOrders);
 
     // CATEGORY DATA (cached) AND INSTANT ANALYSIS
     const [categories, subcategories] = await Promise.all([
@@ -1535,7 +1689,7 @@ export const chatWithAI = async (req, res) => {
     // FETCH EVERYTHING THE CUSTOMER NEEDS IN PARALLEL
     const ctx = { categories, subcategories };
 
-    const [searchResult, orderResult] = await Promise.all([
+    const [searchResult, accountOrdersResult, verifiedGuestOrders] = await Promise.all([
       filters.isProductSearch
         ? searchProducts(filters, ctx).catch((error) => {
             console.error(`[${requestId}] APNA AI Product Search Error:`, error);
@@ -1551,25 +1705,30 @@ export const chatWithAI = async (req, res) => {
               return { orders: [], failed: true };
             })
         : { orders: [], failed: false },
+
+      filters.isOrderTracking && guestOrders.length
+        ? getVerifiedGuestOrders(guestOrders).catch((error) => {
+            console.error(`[${requestId}] APNA AI Guest Order Error:`, error);
+            return [];
+          })
+        : [],
     ]);
 
     const { products, notes } = searchResult;
 
-    // ORDERS TO SHOW
+    // ORDERS TO SHOW: own account orders + guest orders whose token was verified
     let shownOrders = [];
+    let ordersFailed = false;
 
-    if (filters.isOrderTracking && isLoggedIn) {
-      const matched = filters.orderRef
-        ? orderResult.orders.find(
-            (order) =>
-              order.orderId === filters.orderRef ||
-              order.orderId.endsWith(filters.orderRef)
-          )
-        : null;
+    if (filters.isOrderTracking) {
+      const allOrders = mergeOrders(accountOrdersResult.orders, verifiedGuestOrders);
+      const matched = findOrderByRef(allOrders, filters.orderRef);
 
       shownOrders = matched
         ? [matched]
-        : orderResult.orders.slice(0, filters.wantsAll ? 10 : 5);
+        : allOrders.slice(0, filters.wantsAll ? 10 : 5);
+
+      ordersFailed = accountOrdersResult.failed && allOrders.length === 0;
     }
 
     // ACCOUNT
@@ -1583,9 +1742,9 @@ export const chatWithAI = async (req, res) => {
       reply = buildOrderReply({
         lang,
         isLoggedIn,
-        orders: shownOrders.length ? shownOrders : orderResult.orders,
+        orders: shownOrders,
         orderRef: filters.orderRef,
-        failed: orderResult.failed,
+        failed: ordersFailed,
       });
     } else if (filters.isAccountRequest) {
       reply = buildAccountReply({ lang, isLoggedIn, account });

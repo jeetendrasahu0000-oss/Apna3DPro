@@ -8,17 +8,15 @@ import User from '../models/User.js';
 // ---------------------------------------------
 
 const getTokenFromRequest = (req) => {
-  // Authorization: Bearer <token>
   const authorization = req.headers.authorization;
 
   if (
     authorization &&
     authorization.startsWith('Bearer ')
   ) {
-    return authorization.split(' ')[1];
+    return authorization.slice(7).trim();
   }
 
-  // Cookie support, if enabled
   if (req.cookies?.token) {
     return req.cookies.token;
   }
@@ -44,7 +42,46 @@ const verifyAccessToken = (token) => {
 };
 
 // ---------------------------------------------
+// GET USER FROM TOKEN
+// ---------------------------------------------
+
+const getUserFromToken = async (token) => {
+  const decoded = verifyAccessToken(token);
+
+  const userId =
+    decoded.id ||
+    decoded._id ||
+    decoded.userId ||
+    decoded.sub;
+
+  if (!userId || !mongoose.isValidObjectId(userId)) {
+    const error = new Error('Invalid user authentication');
+    error.status = 401;
+    throw error;
+  }
+
+  const user = await User.findById(userId).select(
+    '-password -googleId'
+  );
+
+  if (!user) {
+    const error = new Error('User account not found');
+    error.status = 401;
+    throw error;
+  }
+
+  if (user.isActive === false) {
+    const error = new Error('Your account has been disabled');
+    error.status = 403;
+    throw error;
+  }
+
+  return { user, decoded };
+};
+
+// ---------------------------------------------
 // CUSTOMER / USER AUTHENTICATION
+// LOGIN REQUIRED
 // ---------------------------------------------
 
 export const protect = async (req, res, next) => {
@@ -58,55 +95,24 @@ export const protect = async (req, res, next) => {
       });
     }
 
-    let decoded;
-
     try {
-      decoded = verifyAccessToken(token);
+      const { user, decoded } = await getUserFromToken(token);
+
+      req.user = user;
+      req.auth = decoded;
+
+      return next();
     } catch (error) {
-      return res.status(401).json({
+      return res.status(error.status || 401).json({
         success: false,
         message:
           error.name === 'TokenExpiredError'
             ? 'Your session has expired. Please login again.'
-            : 'Invalid authentication token',
+            : error.status === 403
+              ? error.message
+              : 'Invalid authentication token',
       });
     }
-
-    const userId =
-      decoded.id ||
-      decoded._id ||
-      decoded.userId ||
-      decoded.sub;
-
-    if (!userId || !mongoose.isValidObjectId(userId)) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid user authentication',
-      });
-    }
-
-    const user = await User.findById(userId).select(
-      '-password -googleId'
-    );
-
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: 'User account not found',
-      });
-    }
-
-    if (user.isActive === false) {
-      return res.status(403).json({
-        success: false,
-        message: 'Your account has been disabled',
-      });
-    }
-
-    req.user = user;
-    req.auth = decoded;
-
-    next();
   } catch (error) {
     console.error('Authentication error:', error);
 
@@ -136,7 +142,7 @@ export const admin = (req, res, next) => {
     });
   }
 
-  next();
+  return next();
 };
 
 // ---------------------------------------------
@@ -158,60 +164,50 @@ export const customerOnly = (req, res, next) => {
     });
   }
 
-  next();
+  return next();
 };
 
 // ---------------------------------------------
 // OPTIONAL AUTHENTICATION
-// Guest checkout and logged-in checkout
+// GUEST + LOGGED-IN CHECKOUT
 // ---------------------------------------------
 
 export const optionalProtect = async (req, res, next) => {
   try {
     const token = getTokenFromRequest(req);
 
+    // No token means guest customer.
     if (!token) {
       req.user = null;
+      req.auth = null;
+
       return next();
     }
 
-    let decoded;
-
+    // If token exists, it MUST be valid.
+    // Invalid or expired token must not become guest access.
     try {
-      decoded = verifyAccessToken(token);
-    } catch {
-      req.user = null;
+      const { user, decoded } = await getUserFromToken(token);
+
+      req.user = user;
+      req.auth = decoded;
+
       return next();
+    } catch (error) {
+      return res.status(error.status || 401).json({
+        success: false,
+        message:
+          error.name === 'TokenExpiredError'
+            ? 'Your session has expired. Please login again.'
+            : error.status === 403
+              ? error.message
+              : 'Invalid authentication token',
+      });
     }
-
-    const userId =
-      decoded.id ||
-      decoded._id ||
-      decoded.userId ||
-      decoded.sub;
-
-    if (!userId || !mongoose.isValidObjectId(userId)) {
-      req.user = null;
-      return next();
-    }
-
-    const user = await User.findById(userId).select(
-      '-password -googleId'
-    );
-
-    if (!user || user.isActive === false) {
-      req.user = null;
-      return next();
-    }
-
-    req.user = user;
-    req.auth = decoded;
-
-    next();
   } catch (error) {
     console.error('Optional authentication error:', error);
 
-    res.status(500).json({
+    return res.status(500).json({
       success: false,
       message: 'Authentication failed',
     });
@@ -219,7 +215,7 @@ export const optionalProtect = async (req, res, next) => {
 };
 
 // ---------------------------------------------
-// EXPORT DEFAULT
+// DEFAULT EXPORT
 // ---------------------------------------------
 
 export default {

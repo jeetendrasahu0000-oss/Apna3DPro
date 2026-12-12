@@ -5,11 +5,12 @@ import {
   verifyPayment,
 } from '../controllers/paymentController.js';
 
-import { protect } from '../middleware/auth.js';
+import { optionalProtect } from '../middleware/auth.js';
 
 const router = Router();
 
-router.post('/create', protect, createPayment);
-router.post('/verify', protect, verifyPayment);
+// Guest and logged-in payment
+router.post('/create', optionalProtect, createPayment);
+router.post('/verify', optionalProtect, verifyPayment);
 
 export default router;

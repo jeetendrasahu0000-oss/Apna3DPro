@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+
 import {
   Link,
   NavLink,
@@ -9,10 +10,14 @@ import {
 import { api } from '../../../api/client';
 import styles from './FloatingNav.module.css';
 import { CATEGORIES } from '../../../data/categories.js';
-import { getWishlistCount, subscribeWishlist } from '../../../utils/wishlist.js';
+import {
+  getWishlistCount,
+  subscribeWishlist,
+} from '../../../utils/wishlist.js';
 
-// AuraOrb is the same animated canvas orb used inside the assistant
-import AIAssistant, { AuraOrb } from '../AIAssistant/AIAssistant';
+import AIAssistant, {
+  AuraOrb,
+} from '../AIAssistant/AIAssistant';
 
 const CART_KEY = 'apna-cart';
 
@@ -21,19 +26,32 @@ const displayCount = (count) => {
   return value > 99 ? '99+' : value;
 };
 
+// ---------------------------------------------
+// CART COUNT
+// ---------------------------------------------
+
 function getCartCountFromStorage() {
   try {
-    const cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+    const cart = JSON.parse(
+      localStorage.getItem(CART_KEY) || '[]'
+    );
 
     if (!Array.isArray(cart)) return 0;
 
     return cart.reduce((total, item) => {
-      return total + Math.max(0, Number(item.quantity) || 1);
+      return total + Math.max(
+        0,
+        Number(item.quantity) || 1
+      );
     }, 0);
   } catch {
     return 0;
   }
 }
+
+// ---------------------------------------------
+// PRODUCT RESPONSE
+// ---------------------------------------------
 
 function getProductsFromResponse(result) {
   if (Array.isArray(result)) return result;
@@ -44,6 +62,10 @@ function getProductsFromResponse(result) {
 
   return [];
 }
+
+// ---------------------------------------------
+// PRODUCT IMAGE
+// ---------------------------------------------
 
 function getProductImage(product) {
   return (
@@ -56,6 +78,10 @@ function getProductImage(product) {
   );
 }
 
+// ---------------------------------------------
+// PRODUCT PRICE
+// ---------------------------------------------
+
 function getProductPrice(product) {
   return (
     product?.salePrice ??
@@ -64,6 +90,10 @@ function getProductPrice(product) {
     0
   );
 }
+
+// ---------------------------------------------
+// ICON COMPONENT
+// ---------------------------------------------
 
 const Icon = ({ name }) => {
   const common = {
@@ -118,6 +148,16 @@ const Icon = ({ name }) => {
       </>
     ),
 
+    // NEW MY ORDERS ICON
+    orders: (
+      <>
+        <rect x="4" y="3" width="16" height="18" rx="2" />
+        <path d="M8 8h8" />
+        <path d="M8 12h8" />
+        <path d="M8 16h5" />
+      </>
+    ),
+
     search: (
       <>
         <circle cx="11" cy="11" r="7" />
@@ -130,6 +170,10 @@ const Icon = ({ name }) => {
 
   return <svg {...common}>{paths[name]}</svg>;
 };
+
+// =============================================
+// FLOATING NAVIGATION
+// =============================================
 
 export default function FloatingNav({ cartCount = 0 }) {
   const [open, setOpen] = useState(false);
@@ -158,7 +202,10 @@ export default function FloatingNav({ cartCount = 0 }) {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // ---------------------------------------------
   // AUTH
+  // ---------------------------------------------
+
   useEffect(() => {
     let mounted = true;
 
@@ -177,18 +224,30 @@ export default function FloatingNav({ cartCount = 0 }) {
     checkAuth();
 
     const handleAuthChange = (event) => {
-      setIsLoggedIn(Boolean(event.detail?.authenticated));
+      setIsLoggedIn(
+        Boolean(event.detail?.authenticated)
+      );
     };
 
-    window.addEventListener('auth-changed', handleAuthChange);
+    window.addEventListener(
+      'auth-changed',
+      handleAuthChange
+    );
 
     return () => {
       mounted = false;
-      window.removeEventListener('auth-changed', handleAuthChange);
+
+      window.removeEventListener(
+        'auth-changed',
+        handleAuthChange
+      );
     };
   }, []);
 
+  // ---------------------------------------------
   // WISHLIST COUNT
+  // ---------------------------------------------
+
   useEffect(() => {
     const updateWishlistCount = () => {
       setWishlistCount(getWishlistCount());
@@ -196,12 +255,17 @@ export default function FloatingNav({ cartCount = 0 }) {
 
     updateWishlistCount();
 
-    const unsubscribe = subscribeWishlist(updateWishlistCount);
+    const unsubscribe = subscribeWishlist(
+      updateWishlistCount
+    );
 
     return unsubscribe;
   }, []);
 
+  // ---------------------------------------------
   // CART COUNT
+  // ---------------------------------------------
+
   useEffect(() => {
     const updateCartCount = () => {
       setLiveCartCount(getCartCountFromStorage());
@@ -225,7 +289,10 @@ export default function FloatingNav({ cartCount = 0 }) {
     liveCartCount
   );
 
+  // ---------------------------------------------
   // CLOSE MENUS WHEN PAGE CHANGES
+  // ---------------------------------------------
+
   useEffect(() => {
     setOpen(false);
     setSearchOpen(false);
@@ -233,12 +300,18 @@ export default function FloatingNav({ cartCount = 0 }) {
     setSearchResults([]);
   }, [location.pathname, location.search]);
 
+  // ---------------------------------------------
   // SHOP MENU OUTSIDE CLICK
+  // ---------------------------------------------
+
   useEffect(() => {
     if (!open) return undefined;
 
     const onDown = (event) => {
-      if (shopRef.current && !shopRef.current.contains(event.target)) {
+      if (
+        shopRef.current &&
+        !shopRef.current.contains(event.target)
+      ) {
         setOpen(false);
       }
     };
@@ -258,15 +331,21 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, [open]);
 
+  // ---------------------------------------------
   // SEARCH PANEL OUTSIDE CLICK
+  // ---------------------------------------------
+
   useEffect(() => {
     if (!searchOpen) return undefined;
 
     searchInputRef.current?.focus();
 
     const onDown = (event) => {
-      const insidePanel = searchPanelRef.current?.contains(event.target);
-      const insideButton = searchButtonRef.current?.contains(event.target);
+      const insidePanel =
+        searchPanelRef.current?.contains(event.target);
+
+      const insideButton =
+        searchButtonRef.current?.contains(event.target);
 
       if (!insidePanel && !insideButton) {
         setSearchOpen(false);
@@ -291,7 +370,10 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, [searchOpen]);
 
+  // ---------------------------------------------
   // LIVE PRODUCT SEARCH
+  // ---------------------------------------------
+
   useEffect(() => {
     const term = query.trim();
 
@@ -316,7 +398,11 @@ export default function FloatingNav({ cartCount = 0 }) {
         if (cancelled) return;
 
         const products = getProductsFromResponse(result);
-        const words = term.toLowerCase().split(/\s+/).filter(Boolean);
+
+        const words = term
+          .toLowerCase()
+          .split(/\s+/)
+          .filter(Boolean);
 
         const filtered = products.filter((product) => {
           const searchableText = [
@@ -333,13 +419,16 @@ export default function FloatingNav({ cartCount = 0 }) {
             .join(' ')
             .toLowerCase();
 
-          return words.every((word) => searchableText.includes(word));
+          return words.every((word) =>
+            searchableText.includes(word)
+          );
         });
 
         setSearchResults(filtered.slice(0, 7));
       } catch (error) {
         if (!cancelled) {
           setSearchResults([]);
+
           setSearchError(
             error.message || 'Products load nahi ho paaye.'
           );
@@ -357,7 +446,10 @@ export default function FloatingNav({ cartCount = 0 }) {
     };
   }, [query, searchOpen]);
 
+  // ---------------------------------------------
   // SEARCH ACTIONS
+  // ---------------------------------------------
+
   const toggleSearch = () => {
     if (!searchOpen) {
       setOpen(false);
@@ -385,20 +477,30 @@ export default function FloatingNav({ cartCount = 0 }) {
 
     setSearchOpen(false);
 
-    navigate(`/search?query=${encodeURIComponent(term)}`);
+    navigate(
+      `/search?query=${encodeURIComponent(term)}`
+    );
   };
 
   const openProduct = (product) => {
-    const slug = product.slug || product._id || product.id;
+    const slug =
+      product.slug || product._id || product.id;
 
     if (!slug) return;
 
     setSearchOpen(false);
     setQuery('');
+
     navigate(`/product/${slug}`);
   };
 
-  const accountPath = isLoggedIn ? '/account' : '/login';
+  const accountPath = isLoggedIn
+    ? '/account'
+    : '/login';
+
+  // =============================================
+  // RENDER
+  // =============================================
 
   return (
     <>
@@ -406,7 +508,10 @@ export default function FloatingNav({ cartCount = 0 }) {
       <header className={styles.nav}>
 
         {/* SHOP MENU */}
-        <div className={styles.shopWrap} ref={shopRef}>
+        <div
+          className={styles.shopWrap}
+          ref={shopRef}
+        >
           <button
             type="button"
             className={`${styles.pill} ${styles.shopBtn}`}
@@ -414,10 +519,14 @@ export default function FloatingNav({ cartCount = 0 }) {
             aria-expanded={open}
             onClick={toggleShopMenu}
           >
-            <span className={styles.shopText}>Shop</span>
+            <span className={styles.shopText}>
+              Shop
+            </span>
 
             <svg
-              className={`${styles.chev} ${open ? styles.chevOpen : ''}`}
+              className={`${styles.chev} ${
+                open ? styles.chevOpen : ''
+              }`}
               viewBox="0 0 12 8"
               width="12"
               height="8"
@@ -455,7 +564,10 @@ export default function FloatingNav({ cartCount = 0 }) {
           {open && (
             <ul className={styles.menu}>
               <li>
-                <Link to="/shop" onClick={() => setOpen(false)}>
+                <Link
+                  to="/shop"
+                  onClick={() => setOpen(false)}
+                >
                   All collections
                 </Link>
               </li>
@@ -514,10 +626,10 @@ export default function FloatingNav({ cartCount = 0 }) {
           />
         </Link>
 
-        {/* NAVIGATION ICONS */}
+        {/* DESKTOP NAVIGATION ICONS */}
         <div className={`${styles.pill} ${styles.icons}`}>
 
-          {/* APNA AI BUTTON: animated canvas orb */}
+          {/* APNA AI */}
           <button
             type="button"
             className={`${styles.aiButton} ${
@@ -532,7 +644,10 @@ export default function FloatingNav({ cartCount = 0 }) {
             aria-expanded={aiOpen}
             title="Ask APNA AI"
           >
-            <AuraOrb size={36} className={styles.aiOrb} />
+            <AuraOrb
+              size={36}
+              className={styles.aiOrb}
+            />
           </button>
 
           {/* SEARCH */}
@@ -542,11 +657,17 @@ export default function FloatingNav({ cartCount = 0 }) {
             className={`${styles.iconBtn} ${
               searchOpen ? styles.iconActive : ''
             }`}
-            aria-label={searchOpen ? 'Close search' : 'Search products'}
+            aria-label={
+              searchOpen
+                ? 'Close search'
+                : 'Search products'
+            }
             aria-expanded={searchOpen}
             onClick={toggleSearch}
           >
-            <Icon name={searchOpen ? 'close' : 'search'} />
+            <Icon
+              name={searchOpen ? 'close' : 'search'}
+            />
           </button>
 
           {/* WISHLIST */}
@@ -568,9 +689,21 @@ export default function FloatingNav({ cartCount = 0 }) {
           <Link
             to={accountPath}
             className={styles.iconBtn}
-            aria-label={isLoggedIn ? 'My account' : 'Login'}
+            aria-label={
+              isLoggedIn ? 'My account' : 'Login'
+            }
           >
             <Icon name="user" />
+          </Link>
+
+          {/* NEW MY ORDERS */}
+          <Link
+            to="/my-orders"
+            className={styles.iconBtn}
+            aria-label="My Orders"
+            title="My Orders"
+          >
+            <Icon name="orders" />
           </Link>
 
           {/* CART */}
@@ -614,14 +747,19 @@ export default function FloatingNav({ cartCount = 0 }) {
               ref={searchInputRef}
               type="search"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) =>
+                setQuery(event.target.value)
+              }
               placeholder="Search shirts, hoodies, trousers..."
               aria-label="Search products"
               enterKeyHint="search"
               autoComplete="off"
             />
 
-            <button type="submit" aria-label="Search">
+            <button
+              type="submit"
+              aria-label="Search"
+            >
               <Icon name="search" />
             </button>
           </form>
@@ -650,90 +788,115 @@ export default function FloatingNav({ cartCount = 0 }) {
                   </p>
                 )}
 
-              {!searchLoading && searchResults.length > 0 && (
-                <>
-                  <div className={styles.resultHeading}>
-                    Products
-                  </div>
+              {!searchLoading &&
+                searchResults.length > 0 && (
+                  <>
+                    <div className={styles.resultHeading}>
+                      Products
+                    </div>
 
-                  {searchResults.map((product) => (
+                    {searchResults.map((product) => (
+                      <button
+                        type="button"
+                        key={product._id || product.id}
+                        className={styles.searchResult}
+                        onClick={() =>
+                          openProduct(product)
+                        }
+                      >
+                        <img
+                          src={getProductImage(product)}
+                          alt={
+                            product.name ||
+                            product.title ||
+                            'Product'
+                          }
+                          onError={(event) => {
+                            event.currentTarget.src =
+                              '/placeholder.png';
+                          }}
+                        />
+
+                        <span className={styles.resultInfo}>
+                          <span className={styles.resultName}>
+                            {product.name || product.title}
+                          </span>
+
+                          <span className={styles.resultPrice}>
+                            ₹
+                            {Number(
+                              getProductPrice(product)
+                            ).toLocaleString('en-IN')}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+
                     <button
                       type="button"
-                      key={product._id || product.id}
-                      className={styles.searchResult}
-                      onClick={() => openProduct(product)}
+                      className={styles.viewAllResults}
+                      onClick={submitSearch}
                     >
-                      <img
-                        src={getProductImage(product)}
-                        alt={product.name || product.title || 'Product'}
-                        onError={(event) => {
-                          event.currentTarget.src = '/placeholder.png';
-                        }}
-                      />
-
-                      <span className={styles.resultInfo}>
-                        <span className={styles.resultName}>
-                          {product.name || product.title}
-                        </span>
-
-                        <span className={styles.resultPrice}>
-                          ₹{Number(getProductPrice(product)).toLocaleString('en-IN')}
-                        </span>
-                      </span>
+                      View all results for "{query}"
                     </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    className={styles.viewAllResults}
-                    onClick={submitSearch}
-                  >
-                    View all results for "{query}"
-                  </button>
-                </>
-              )}
+                  </>
+                )}
             </div>
           )}
 
           {/* CATEGORY SUGGESTIONS */}
-          {query.trim().length < 2 && CATEGORIES.length > 0 && (
-            <div className={styles.suggest}>
-              <span>Browse by category</span>
+          {query.trim().length < 2 &&
+            CATEGORIES.length > 0 && (
+              <div className={styles.suggest}>
+                <span>Browse by category</span>
 
-              <div className={styles.chips}>
-                {CATEGORIES.slice(0, 8).map((category) => (
-                  <Link
-                    key={category.slug}
-                    to={`/shop?cat=${category.slug}`}
-                    onClick={() => setSearchOpen(false)}
-                  >
-                    {category.label}
-                  </Link>
-                ))}
+                <div className={styles.chips}>
+                  {CATEGORIES.slice(0, 8).map(
+                    (category) => (
+                      <Link
+                        key={category.slug}
+                        to={`/shop?cat=${category.slug}`}
+                        onClick={() =>
+                          setSearchOpen(false)
+                        }
+                      >
+                        {category.label}
+                      </Link>
+                    )
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
         </div>
       )}
 
       {/* MOBILE BOTTOM NAVIGATION */}
-      <nav className={styles.bottomNav} aria-label="Mobile navigation">
+      <nav
+        className={styles.bottomNav}
+        aria-label="Mobile navigation"
+      >
 
+        {/* HOME */}
         <NavLink
           to="/"
           end
           className={({ isActive }) =>
-            `${styles.bottomItem} ${isActive ? styles.bottomActive : ''}`
+            `${styles.bottomItem} ${
+              isActive ? styles.bottomActive : ''
+            }`
           }
         >
           <Icon name="home" />
           <span>Home</span>
         </NavLink>
 
+        {/* SHOP */}
         <NavLink
           to="/shop"
           className={({ isActive }) =>
-            `${styles.bottomItem} ${isActive ? styles.bottomActive : ''}`
+            `${styles.bottomItem} ${
+              isActive ? styles.bottomActive : ''
+            }`
           }
         >
           <Icon name="shop" />
@@ -744,7 +907,9 @@ export default function FloatingNav({ cartCount = 0 }) {
         <NavLink
           to="/wishlist"
           className={({ isActive }) =>
-            `${styles.bottomItem} ${isActive ? styles.bottomActive : ''}`
+            `${styles.bottomItem} ${
+              isActive ? styles.bottomActive : ''
+            }`
           }
         >
           <span className={styles.bottomIconWrap}>
@@ -760,11 +925,26 @@ export default function FloatingNav({ cartCount = 0 }) {
           <span>Wishlist</span>
         </NavLink>
 
+        {/* NEW MY ORDERS */}
+        <NavLink
+          to="/my-orders"
+          className={({ isActive }) =>
+            `${styles.bottomItem} ${
+              isActive ? styles.bottomActive : ''
+            }`
+          }
+        >
+          <Icon name="orders" />
+          <span>My Orders</span>
+        </NavLink>
+
         {/* CART */}
         <NavLink
           to="/cart"
           className={({ isActive }) =>
-            `${styles.bottomItem} ${isActive ? styles.bottomActive : ''}`
+            `${styles.bottomItem} ${
+              isActive ? styles.bottomActive : ''
+            }`
           }
         >
           <span className={styles.bottomIconWrap}>
@@ -784,7 +964,9 @@ export default function FloatingNav({ cartCount = 0 }) {
         <NavLink
           to={accountPath}
           className={({ isActive }) =>
-            `${styles.bottomItem} ${isActive ? styles.bottomActive : ''}`
+            `${styles.bottomItem} ${
+              isActive ? styles.bottomActive : ''
+            }`
           }
         >
           <Icon name="user" />

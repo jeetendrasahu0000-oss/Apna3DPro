@@ -8,8 +8,11 @@
   --l-pink-soft: color-mix(in srgb, var(--l-pink) 22%, var(--l-paper));
   --l-line: color-mix(in srgb, var(--l-ink) 14%, var(--l-paper));
   --l-muted: color-mix(in srgb, var(--l-ink) 62%, var(--l-paper));
+  --l-ring: 0 0 0 4px color-mix(in srgb, var(--l-pink) 55%, transparent);
+  --l-danger: #9b1c2e;
 
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -40,11 +43,10 @@
   justify-content: space-between;
   padding: 64px 44px 36px;
   background: var(--l-pink);
-  color: var(--l-ink);
   overflow: hidden;
 }
 
-/* the steel rod from the homepage hero */
+/* steel rod from the homepage hero */
 .rod {
   position: absolute;
   top: 28px;
@@ -108,7 +110,6 @@
   flex-direction: column;
   justify-content: center;
   padding: 56px 60px 40px;
-  background: var(--l-paper);
 }
 
 .mobileLogoLink {
@@ -116,7 +117,7 @@
 }
 
 .formHeader {
-  margin-bottom: 28px;
+  margin-bottom: 24px;
 }
 
 .formHeader h1 {
@@ -135,10 +136,9 @@
   color: var(--l-muted);
 }
 
-/* ---------- ALERTS ---------- */
+/* ---------- ALERT ---------- */
 
-.error,
-.success {
+.alert {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -149,39 +149,41 @@
   line-height: 1.5;
 }
 
-.error {
-  color: #9b1c2e;
+.alert svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.alert[data-type='error'] {
+  color: var(--l-danger);
   background: #fdecef;
   border: 1px solid #f6c3cc;
 }
 
-.success {
+.alert[data-type='success'] {
   color: #15603a;
   background: #eaf8f0;
   border: 1px solid #bfe6cf;
 }
 
-.messageIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font-size: 11px;
-  font-weight: 700;
-}
-
 /* ---------- INPUTS ---------- */
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
 
 .label {
   display: block;
   margin-bottom: 8px;
   font-size: 13px;
   font-weight: 600;
+}
+
+.labelRow .label {
+  margin-bottom: 0;
 }
 
 .phoneInput {
@@ -197,7 +199,11 @@
 
 .phoneInput:focus-within {
   border-color: var(--l-ink);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--l-pink) 55%, transparent);
+  box-shadow: var(--l-ring);
+}
+
+.phoneInput:has(input[aria-invalid='true']) {
+  border-color: var(--l-danger);
 }
 
 .countryCode {
@@ -236,7 +242,7 @@
 /* ---------- OTP ---------- */
 
 .otpSection {
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 .otpInput {
@@ -259,7 +265,11 @@
 
 .otpInput:focus {
   border-color: var(--l-ink);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--l-pink) 55%, transparent);
+  box-shadow: var(--l-ring);
+}
+
+.otpInput[aria-invalid='true'] {
+  border-color: var(--l-danger);
 }
 
 .resendRow {
@@ -267,7 +277,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 14px 0 12px;
+  margin-top: 12px;
   font-size: 13px;
   color: var(--l-muted);
 }
@@ -275,6 +285,7 @@
 .timer {
   font-weight: 600;
   color: var(--l-ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .textButton {
@@ -282,6 +293,7 @@
   border: 0;
   background: transparent;
   color: var(--l-ink);
+  font: inherit;
   font-size: 13px;
   font-weight: 600;
   text-decoration: underline;
@@ -303,6 +315,10 @@
 /* ---------- PRIMARY BUTTON ---------- */
 
 .primaryButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
   height: 54px;
   margin-top: 24px;
@@ -327,15 +343,28 @@
 }
 
 .primaryButton:disabled {
-  opacity: 0.6;
+  opacity: 0.7;
   cursor: not-allowed;
 }
 
 .primaryButton:focus-visible,
 .textButton:focus-visible,
-.signup a:focus-visible {
+.signup a:focus-visible,
+.mobileLogoLink:focus-visible,
+.logoLink:focus-visible {
   outline: 3px solid var(--l-pink);
   outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.spinner {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ---------- DIVIDER / GOOGLE ---------- */
@@ -344,7 +373,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 26px 0 22px;
+  margin: 24px 0 20px;
 }
 
 .divider span {
@@ -364,16 +393,19 @@
   justify-content: center;
   width: 100%;
   min-height: 44px;
+  transition: opacity 0.2s;
 }
 
-.googleButton > div {
-  max-width: 100%;
+/* Login chal raha ho to Google button dobara click na ho */
+.googleButton[data-busy='true'] {
+  opacity: 0.6;
+  pointer-events: none;
 }
 
 /* ---------- SIGNUP ---------- */
 
 .signup {
-  margin: 28px 0 0;
+  margin: 26px 0 0;
   text-align: center;
   font-size: 14px;
   color: var(--l-muted);
@@ -396,6 +428,15 @@
 /* ---------- RESPONSIVE ---------- */
 
 @media (max-width: 850px) {
+  .page {
+    /* Fixed header (upar) aur bottom nav (neeche) ki jagah chhodkar card beech mein */
+    --l-header-h: 84px;
+    --l-nav-h: 92px;
+
+    align-items: center;
+    padding: var(--l-header-h) 16px var(--l-nav-h);
+  }
+
   .card {
     max-width: 480px;
     min-height: auto;
@@ -407,14 +448,14 @@
   }
 
   .formPanel {
-    padding: 36px 36px 32px;
+    padding: 30px 36px 32px;
     border-top: 6px solid var(--l-pink);
   }
 
   .mobileLogoLink {
     display: inline-flex;
     justify-content: center;
-    margin-bottom: 26px;
+    margin-bottom: 24px;
   }
 
   .mobileLogoLink img {
@@ -426,8 +467,8 @@
 
 @media (max-width: 520px) {
   .page {
-    padding: 14px 12px;
-    align-items: flex-start;
+    padding-left: 12px;
+    padding-right: 12px;
   }
 
   .card {
@@ -435,7 +476,7 @@
   }
 
   .formPanel {
-    padding: 28px 22px 26px;
+    padding: 26px 22px 26px;
   }
 
   .formHeader h1 {
@@ -460,13 +501,19 @@
 
   .otpInput {
     letter-spacing: 0.3em;
+    text-indent: 0.3em;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .primaryButton,
   .phoneInput,
-  .otpInput {
+  .otpInput,
+  .googleButton {
     transition: none;
+  }
+
+  .spinner {
+    animation-duration: 2.4s;
   }
 }

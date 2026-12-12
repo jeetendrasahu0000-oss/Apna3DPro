@@ -1,5 +1,7 @@
-import Order from '../models/Order.js';
+import crypto from 'crypto';
+import mongoose from 'mongoose';
 
+import Order from '../models/Order.js';
 import Product, {
   UPPER_BODY_SIZES,
   BOTTOM_BODY_SIZES,
@@ -13,42 +15,54 @@ import {
   getShippingQuote as fetchShippingQuote,
 } from '../services/nimbuspostService.js';
 
-// ---------------------------------------------
-// CONSTANTS
-// ---------------------------------------------
-
 const SIZE_KEYS = [
-  'S',
-  'M',
-  'L',
-  'XL',
-  'XXL',
-  '28',
-  '30',
-  '32',
-  '34',
-  '36',
+  'S', 'M', 'L', 'XL', 'XXL',
+  '28', '30', '32', '34', '36',
 ];
 
 const ADDRESS_FIELDS = [
-  'fullName',
-  'phone',
-  'line1',
-  'city',
-  'state',
-  'pincode',
+  'fullName', 'phone', 'line1',
+  'city', 'state', 'pincode',
 ];
 
-// ---------------------------------------------
-// HELPERS
-// ---------------------------------------------
+const round2 = (number) => Math.round(number * 100) / 100;
 
-const round2 = (number) =>
-  Math.round(number * 100) / 100;
+const hashGuestToken = (token) =>
+  crypto.createHash('sha256').update(token).digest('hex');
 
-// ---------------------------------------------
-// PRODUCT IMAGE HELPER
-// ---------------------------------------------
+function getGuestToken(req) {
+  return String(req.headers['x-guest-order-token'] || '').trim();
+}
+
+// Guest aur logged-in customer dono ke order access ko verify karega.
+async function verifyOrderAccess(order, req) {
+  // Logged-in customer apne account se linked orders access kar sakta hai.
+  if (
+    req.user &&
+    order.user &&
+    String(order.user) === String(req.user._id)
+  ) {
+    return true;
+  }
+
+  // Login ke baad bhi guest token se guest order access ho sakega.
+  const token = getGuestToken(req);
+
+  if (!token || !order.guestAccessTokenHash) {
+    return false;
+  }
+
+  const receivedHash = hashGuestToken(token);
+
+  const a = Buffer.from(receivedHash, 'hex');
+  const b = Buffer.from(order.guestAccessTokenHash, 'hex');
+
+  return (
+    a.length > 0 &&
+    a.length === b.length &&
+    crypto.timingSafeEqual(a, b)
+  );
+}
 
 function getProductImage(product, colorSlug = '') {
   if (!product) return '';
@@ -68,10 +82,6 @@ function getProductImage(product, colorSlug = '') {
   );
 }
 
-// ---------------------------------------------
-// GENERATE CHALLAN NUMBER
-// ---------------------------------------------
-
 async function nextChallanNo() {
   const year = new Date().getFullYear();
 
@@ -82,74 +92,53 @@ async function nextChallanNo() {
   return `KS/${year}/${String(count + 1).padStart(5, '0')}`;
 }
 
-// ---------------------------------------------
 // POST /api/orders/shipping-quote
-// GET SHIPPING RATE
-// ---------------------------------------------
+export const createShippingQuote = asyncHandler(async (req, res) => {
+  const {
+    pincode,
+    paymentMethod = 'cod',
+    declaredValue = 1,
+  } = req.body;
 
-export const createShippingQuote = asyncHandler(
-  async (req, res) => {
-    const {
-      pincode,
-      paymentMethod = 'cod',
-      declaredValue = 1,
-    } = req.body;
-
-    if (!/^\d{6}$/.test(String(pincode || ''))) {
-      throw new HttpError(
-        400,
-        'Enter a valid 6-digit PIN code'
-      );
-    }
-
-    if (!['cod', 'razorpay'].includes(paymentMethod)) {
-      throw new HttpError(
-        400,
-        'Invalid payment method'
-      );
-    }
-
-    const value = Number(declaredValue);
-
-    if (!Number.isFinite(value) || value < 0) {
-      throw new HttpError(
-        400,
-        'Invalid declared value'
-      );
-    }
-
-    let quote;
-
-    try {
-      quote = await fetchShippingQuote({
-        pincode: String(pincode),
-        paymentMethod,
-        declaredValue: value,
-      });
-    } catch (error) {
-      throw new HttpError(
-        400,
-        error.message || 'Unable to calculate shipping'
-      );
-    }
-
-    res.json({
-      success: true,
-      quote,
-    });
+  if (!/^\d{6}$/.test(String(pincode || ''))) {
+    throw new HttpError(400, 'Enter a valid 6-digit PIN code');
   }
-);
 
-// ---------------------------------------------
+  if (!['cod', 'razorpay'].includes(paymentMethod)) {
+    throw new HttpError(400, 'Invalid payment method');
+  }
+
+  const value = Number(declaredValue);
+
+  if (!Number.isFinite(value) || value < 0) {
+    throw new HttpError(400, 'Invalid declared value');
+  }
+
+  let quote;
+
+  try {
+    quote = await fetchShippingQuote({
+      pincode: String(pincode),
+      paymentMethod,
+      declaredValue: value,
+    });
+  } catch (error) {
+    throw new HttpError(
+      400,
+      error.message || 'Unable to calculate shipping'
+    );
+  }
+
+  res.json({ success: true, quote });
+});
+
 // POST /api/orders
-// CREATE ORDER
-// ---------------------------------------------
-
 export const createOrder = asyncHandler(async (req, res) => {
   const {
     items,
     shippingAddress,
     notes,
+    customerEmail = '',
     paymentMethod = 'cod',
   } = req.body;
 
@@ -177,6 +166,10 @@ export const createOrder = asyncHandler(async (req, res) => {
     );
   }
 
+  if (!/^[6-9]\d{9}$/.test(String(shippingAddress.phone))) {
+    throw new HttpError(400, 'Invalid mobile number');
+  }
+
   if (!/^\d{6}$/.test(String(shippingAddress.pincode))) {
     throw new HttpError(400, 'Invalid delivery PIN code');
   }
@@ -184,16 +177,13 @@ export const createOrder = asyncHandler(async (req, res) => {
   const lines = [];
   const productQuantities = new Map();
 
-  // ---------------------------------------------
-  // VALIDATE CART ITEMS
-  // ---------------------------------------------
-
   for (const item of items) {
     if (!item.productId || !item.colorSlug) {
-      throw new HttpError(
-        400,
-        'Invalid product information in cart'
-      );
+      throw new HttpError(400, 'Invalid product information in cart');
+    }
+
+    if (!mongoose.isValidObjectId(item.productId)) {
+      throw new HttpError(400, 'Invalid product ID');
     }
 
     const product = await Product.findOne({
@@ -243,23 +233,14 @@ export const createOrder = asyncHandler(async (req, res) => {
         : [];
 
     const sizeBreakup = {};
-
     let upperQty = 0;
     let bottomQty = 0;
 
-    // ---------------------------------------------
-    // SIZE VALIDATION
-    // ---------------------------------------------
-
     for (const key of SIZE_KEYS) {
-      const rawValue = item.sizeBreakup?.[key] ?? 0;
-      const value = Number(rawValue);
+      const value = Number(item.sizeBreakup?.[key] ?? 0);
 
       if (!Number.isInteger(value) || value < 0) {
-        throw new HttpError(
-          400,
-          `Invalid quantity for size ${key}`
-        );
+        throw new HttpError(400, `Invalid quantity for size ${key}`);
       }
 
       const isUpperSize = UPPER_BODY_SIZES.includes(key);
@@ -284,24 +265,13 @@ export const createOrder = asyncHandler(async (req, res) => {
       if (isBottomSize) bottomQty += value;
     }
 
-    // ---------------------------------------------
-    // QUANTITY CALCULATION
-    // ---------------------------------------------
-
     let qty;
 
     if (isCordSet) {
-      if (upperQty === 0 || bottomQty === 0) {
+      if (upperQty === 0 || bottomQty === 0 || upperQty !== bottomQty) {
         throw new HttpError(
           400,
-          `${product.name}: select both upper and bottom sizes`
-        );
-      }
-
-      if (upperQty !== bottomQty) {
-        throw new HttpError(
-          400,
-          `${product.name}: upper and bottom size quantities must be equal`
+          `${product.name}: select matching upper and bottom quantities`
         );
       }
 
@@ -312,21 +282,14 @@ export const createOrder = asyncHandler(async (req, res) => {
       qty = upperQty;
     }
 
-    const minimumQty = Math.max(
-      1,
-      Number(product.moq) || 1
-    );
+    const minimumQty = Math.max(1, Number(product.moq) || 1);
 
     if (qty < minimumQty) {
       throw new HttpError(
         400,
-        `${product.name} (${color.name}): minimum order is ${minimumQty} piece(s), you chose ${qty}`
+        `${product.name}: minimum order is ${minimumQty} piece(s)`
       );
     }
-
-    // ---------------------------------------------
-    // PRODUCT QUANTITY TRACKING
-    // ---------------------------------------------
 
     const productKey = String(product._id);
 
@@ -335,26 +298,12 @@ export const createOrder = asyncHandler(async (req, res) => {
       (productQuantities.get(productKey) || 0) + qty
     );
 
-    // ---------------------------------------------
-    // PRODUCT IMAGE
-    // ---------------------------------------------
-
-    const productImage = getProductImage(
-      product,
-      color.slug
-    );
-
-    // ---------------------------------------------
-    // ORDER ITEM
-    // GST RATE IS ZERO
-    // ---------------------------------------------
-
     lines.push({
       product: product._id,
       name: product.name,
       colorName: color.name,
       colorSlug: color.slug,
-      image: productImage,
+      image: getProductImage(product, color.slug),
       sizeBreakup,
       qty,
       price: product.pricePerPiece,
@@ -362,59 +311,32 @@ export const createOrder = asyncHandler(async (req, res) => {
     });
   }
 
-  // ---------------------------------------------
-  // CHECK AVAILABLE STOCK
-  // ---------------------------------------------
-
+  // Stock validation
   for (const [productId, requestedQty] of productQuantities) {
-    const product = await Product.findById(productId).select(
-      'name stock'
-    );
+    const product = await Product.findById(productId).select('name stock');
 
     if (!product) {
-      throw new HttpError(
-        400,
-        'A product in your cart is no longer available'
-      );
+      throw new HttpError(400, 'A product in your cart is unavailable');
     }
 
     const availableStock = Number(product.stock);
 
     if (
       !Number.isFinite(availableStock) ||
-      availableStock < 0
+      availableStock < requestedQty
     ) {
       throw new HttpError(
         400,
-        `Stock information is unavailable for ${product.name}`
-      );
-    }
-
-    if (requestedQty > availableStock) {
-      throw new HttpError(
-        400,
-        `Only ${availableStock} pieces of ${product.name} are currently available. You requested ${requestedQty}.`
+        `Only ${availableStock} pieces of ${product.name} are available`
       );
     }
   }
 
-  // ---------------------------------------------
-  // CALCULATE SUBTOTAL
-  // ---------------------------------------------
-
   const subtotal = round2(
-    lines.reduce(
-      (sum, line) => sum + line.qty * line.price,
-      0
-    )
+    lines.reduce((sum, line) => sum + line.qty * line.price, 0)
   );
 
-  // GST disabled
   const gstAmount = 0;
-
-  // ---------------------------------------------
-  // NIMBUSPOST SHIPPING CALCULATION
-  // ---------------------------------------------
 
   let shippingQuote;
 
@@ -431,34 +353,34 @@ export const createOrder = asyncHandler(async (req, res) => {
     );
   }
 
-  const shippingCharge = round2(
-    Number(shippingQuote.shippingCharge)
-  );
+  const shippingCharge = round2(Number(shippingQuote.shippingCharge));
 
-  if (
-    !Number.isFinite(shippingCharge) ||
-    shippingCharge < 0
-  ) {
-    throw new HttpError(
-      400,
-      'Invalid shipping charge received'
-    );
+  if (!Number.isFinite(shippingCharge) || shippingCharge < 0) {
+    throw new HttpError(400, 'Invalid shipping charge received');
   }
 
-  // ---------------------------------------------
-  // FINAL TOTAL
-  // ---------------------------------------------
+  const totalAmount = round2(subtotal + shippingCharge);
 
-  const totalAmount = round2(
-    subtotal + shippingCharge
-  );
+  // Guest order ke liye secure access token generate hoga.
+  const isGuest = !req.user;
 
-  // ---------------------------------------------
-  // CREATE ORDER
-  // ---------------------------------------------
+  const guestAccessToken = isGuest
+    ? crypto.randomBytes(32).toString('hex')
+    : null;
 
   const order = await Order.create({
-    user: req.user._id,
+    user: req.user?._id || null,
+
+    ...(isGuest && {
+      guestAccessTokenHash: hashGuestToken(guestAccessToken),
+
+      guestDetails: {
+        name: shippingAddress.fullName.trim(),
+        phone: shippingAddress.phone.trim(),
+        email: String(customerEmail || '').trim().toLowerCase(),
+      },
+    }),
+
     items: lines,
 
     shippingAddress: {
@@ -473,12 +395,10 @@ export const createOrder = asyncHandler(async (req, res) => {
 
     gstNumber: '',
     notes: notes || '',
-
     subtotal,
     gstAmount,
     shippingCharge,
     totalAmount,
-
     paymentMethod,
 
     payment: {
@@ -494,269 +414,124 @@ export const createOrder = asyncHandler(async (req, res) => {
     },
 
     shippingQuote,
-
     challanNo: await nextChallanNo(),
   });
 
   res.status(201).json({
     success: true,
     order,
+
+    // Frontend ko guest token milega, jise browser mein save karna hai.
+    ...(isGuest && { guestAccessToken }),
   });
 });
 
-// ---------------------------------------------
 // GET /api/orders/my
-// CUSTOMER ORDERS
-// ---------------------------------------------
-
 export const getMyOrders = asyncHandler(async (req, res) => {
   const orders = await Order.find({
     user: req.user._id,
   }).sort({ createdAt: -1 });
 
-  const productIds = [
-    ...new Set(
-      orders.flatMap((order) =>
-        order.items
-          .map((item) => item.product?.toString())
-          .filter(Boolean)
-      )
-    ),
-  ];
+  res.json({ success: true, orders });
+});
 
-  const products = productIds.length
-    ? await Product.find({
-        _id: { $in: productIds },
-      })
-        .select('colors primaryImage images')
-        .lean()
-    : [];
+// GET /api/orders/:id
+export const getOrder = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id)
+    .select('+guestAccessTokenHash');
 
-  const productMap = new Map(
-    products.map((product) => [
-      String(product._id),
-      product,
-    ])
+  if (!order) {
+    throw new HttpError(404, 'Order not found');
+  }
+
+  const allowed =
+    req.user?.role === 'admin' ||
+    await verifyOrderAccess(order, req);
+
+  if (!allowed) {
+    throw new HttpError(403, 'Order access denied');
+  }
+
+  res.json({ success: true, order });
+});
+
+// GET /api/orders/:id/challan
+export const downloadChallan = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id)
+    .select('+guestAccessTokenHash');
+
+  if (!order) {
+    throw new HttpError(404, 'Order not found');
+  }
+
+  const allowed =
+    req.user?.role === 'admin' ||
+    await verifyOrderAccess(order, req);
+
+  if (!allowed) {
+    throw new HttpError(403, 'Order access denied');
+  }
+
+  res.setHeader('Content-Type', 'application/pdf');
+
+  res.setHeader(
+    'Content-Disposition',
+    `inline; filename="challan-${String(order.challanNo || order._id).replace(/\//g, '-')}.pdf"`
   );
 
-  const formattedOrders = orders.map((order) => {
-    const orderObject = order.toObject();
+  generateChallan(order, res);
+});
 
-    orderObject.items = orderObject.items.map((item) => {
-      const product = productMap.get(
-        String(item.product)
-      );
+// GET /api/orders
+export const getAllOrders = asyncHandler(async (req, res) => {
+  const { status, page = 1, limit = 30 } = req.query;
 
-      const image =
-        item.image ||
-        getProductImage(product, item.colorSlug);
+  const filter = status ? { orderStatus: status } : {};
 
-      return {
-        ...item,
-        image,
-      };
-    });
+  const pg = Math.max(1, parseInt(page, 10) || 1);
+  const lm = Math.min(100, Math.max(1, parseInt(limit, 10) || 30));
 
-    return orderObject;
-  });
+  const [orders, total] = await Promise.all([
+    Order.find(filter)
+      .populate('user', 'name email phone businessName')
+      .sort({ createdAt: -1 })
+      .skip((pg - 1) * lm)
+      .limit(lm),
+
+    Order.countDocuments(filter),
+  ]);
 
   res.json({
     success: true,
-    orders: formattedOrders,
+    orders,
+    total,
+    page: pg,
+    pages: Math.ceil(total / lm),
   });
 });
 
-// ---------------------------------------------
-// LOAD OWN ORDER
-// ---------------------------------------------
+// PUT /api/orders/:id/status
+export const updateOrderStatus = asyncHandler(async (req, res) => {
+  const { orderStatus } = req.body;
 
-async function loadOwnOrder(req) {
-  const order = await Order.findById(req.params.id).populate(
-    'user',
-    'name email phone businessName gstNumber'
+  const allowed = Order.schema.path('orderStatus').enumValues;
+
+  if (!allowed.includes(orderStatus)) {
+    throw new HttpError(
+      400,
+      `orderStatus must be one of: ${allowed.join(', ')}`
+    );
+  }
+
+  const order = await Order.findByIdAndUpdate(
+    req.params.id,
+    { orderStatus },
+    { new: true, runValidators: true }
   );
 
   if (!order) {
     throw new HttpError(404, 'Order not found');
   }
 
-  const isOwner =
-    String(order.user._id) === String(req.user._id);
-
-  if (!isOwner && req.user.role !== 'admin') {
-    throw new HttpError(403, 'Not allowed');
-  }
-
-  return order;
-}
-
-// ---------------------------------------------
-// GET /api/orders/:id
-// ---------------------------------------------
-
-export const getOrder = asyncHandler(async (req, res) => {
-  const order = await loadOwnOrder(req);
-
-  res.json({
-    order,
-  });
+  res.json({ success: true, order });
 });
-
-// ---------------------------------------------
-// GET /api/orders/:id/challan
-// ---------------------------------------------
-
-export const downloadChallan = asyncHandler(
-  async (req, res) => {
-    const order = await loadOwnOrder(req);
-
-    res.setHeader(
-      'Content-Type',
-      'application/pdf'
-    );
-
-    res.setHeader(
-      'Content-Disposition',
-      `inline; filename="challan-${order.challanNo.replace(/\//g, '-')}.pdf"`
-    );
-
-    generateChallan(order, res);
-  }
-);
-
-// ---------------------------------------------
-// GET /api/orders
-// ADMIN ORDERS
-// ---------------------------------------------
-
-export const getAllOrders = asyncHandler(
-  async (req, res) => {
-    const {
-      status,
-      page = 1,
-      limit = 30,
-    } = req.query;
-
-    const filter = status
-      ? { orderStatus: status }
-      : {};
-
-    const pg = Math.max(
-      1,
-      parseInt(page, 10) || 1
-    );
-
-    const lm = Math.min(
-      100,
-      Math.max(1, parseInt(limit, 10) || 30)
-    );
-
-    const [orders, total] = await Promise.all([
-      Order.find(filter)
-        .populate(
-          'user',
-          'name email phone businessName'
-        )
-        .sort({ createdAt: -1 })
-        .skip((pg - 1) * lm)
-        .limit(lm),
-
-      Order.countDocuments(filter),
-    ]);
-
-    const productIds = [
-      ...new Set(
-        orders.flatMap((order) =>
-          order.items
-            .map((item) => item.product?.toString())
-            .filter(Boolean)
-        )
-      ),
-    ];
-
-    const products = productIds.length
-      ? await Product.find({
-          _id: { $in: productIds },
-        })
-          .select('colors primaryImage images')
-          .lean()
-      : [];
-
-    const productMap = new Map(
-      products.map((product) => [
-        String(product._id),
-        product,
-      ])
-    );
-
-    const formattedOrders = orders.map((order) => {
-      const orderObject = order.toObject();
-
-      orderObject.items = orderObject.items.map((item) => {
-        const product = productMap.get(
-          String(item.product)
-        );
-
-        const image =
-          item.image ||
-          getProductImage(product, item.colorSlug);
-
-        return {
-          ...item,
-          image,
-        };
-      });
-
-      return orderObject;
-    });
-
-    res.json({
-      success: true,
-      orders: formattedOrders,
-      total,
-      page: pg,
-      pages: Math.ceil(total / lm),
-    });
-  }
-);
-
-// ---------------------------------------------
-// PUT /api/orders/:id/status
-// ADMIN UPDATE ORDER STATUS
-// ---------------------------------------------
-
-export const updateOrderStatus = asyncHandler(
-  async (req, res) => {
-    const { orderStatus } = req.body;
-
-    const allowed =
-      Order.schema.path('orderStatus').enumValues;
-
-    if (!allowed.includes(orderStatus)) {
-      throw new HttpError(
-        400,
-        `orderStatus must be one of: ${allowed.join(', ')}`
-      );
-    }
-
-    const order = await Order.findByIdAndUpdate(
-      req.params.id,
-      { orderStatus },
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
-
-    if (!order) {
-      throw new HttpError(
-        404,
-        'Order not found'
-      );
-    }
-
-    res.json({
-      order,
-    });
-  }
-);

@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
+import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react';
 
 import { api, saveAuthSession } from '../../api/client.js';
 
 import logo from '../../../public/logo.png';
 import styles from './Login.module.css';
+
+const PHONE_PATTERN = /^[6-9]\d{9}$/;
+const OTP_LENGTH = 6;
+const RESEND_SECONDS = 60;
+const GOOGLE_MAX_WIDTH = 400; // Google button ki max width
+
+const digitsOnly = (value, max) => value.replace(/\D/g, '').slice(0, max);
 
 export default function Login() {
   const navigate = useNavigate();
@@ -14,51 +22,57 @@ export default function Login() {
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState(null); // { type: 'error' | 'success', text }
   const [resendTimer, setResendTimer] = useState(0);
+  const [googleWidth, setGoogleWidth] = useState(320);
 
-  const timerRef = useRef(null);
+  const otpRef = useRef(null);
+  const googleRef = useRef(null);
 
+  const showError = (text) => setFeedback({ type: 'error', text });
+  const showSuccess = (text) => setFeedback({ type: 'success', text });
+
+  // Resend countdown
   useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
+    if (resendTimer <= 0) return undefined;
+
+    const id = setTimeout(() => setResendTimer((t) => t - 1), 1000);
+    return () => clearTimeout(id);
+  }, [resendTimer]);
+
+  // OTP bhejne ke baad OTP field par focus
+  useEffect(() => {
+    if (otpSent) otpRef.current?.focus();
+  }, [otpSent]);
+
+  // Google button container ki width ke hisaab se
+  useEffect(() => {
+    const node = googleRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return undefined;
+
+    const observer = new ResizeObserver(([entry]) => {
+      const width = Math.floor(entry.contentRect.width);
+      if (width > 0) setGoogleWidth(Math.min(width, GOOGLE_MAX_WIDTH));
+    });
+
+    observer.observe(node);
+    return () => observer.disconnect();
   }, []);
 
-  const clearTimer = () => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
+  const finishLogin = (result, text) => {
+    saveAuthSession(result);
+    showSuccess(text);
+    navigate('/account', { replace: true });
   };
 
-  const startResendTimer = () => {
-    clearTimer();
-    setResendTimer(60);
-
-    timerRef.current = setInterval(() => {
-      setResendTimer((current) => {
-        if (current <= 1) {
-          clearInterval(timerRef.current);
-          timerRef.current = null;
-          return 0;
-        }
-        return current - 1;
-      });
-    }, 1000);
-  };
-
-  const sendPhoneOTP = async () => {
-    setError('');
-    setMessage('');
-
-    if (!/^[6-9]\d{9}$/.test(phone)) {
-      setError('Enter a valid 10-digit mobile number.');
+  const sendOtp = async () => {
+    if (!PHONE_PATTERN.test(phone)) {
+      showError('Enter a valid 10-digit mobile number.');
       return;
     }
 
     setLoading(true);
+    setFeedback(null);
 
     try {
       const result = await api('/auth/send-otp', {
@@ -67,27 +81,23 @@ export default function Login() {
       });
 
       setOtpSent(true);
-      setMessage(result.message || 'OTP sent to your mobile number.');
-      startResendTimer();
+      setResendTimer(RESEND_SECONDS);
+      showSuccess(result.message || 'OTP sent to your mobile number.');
     } catch (err) {
-      setError(err.message || 'Could not send the OTP. Try again.');
+      showError(err.message || 'Could not send the OTP. Try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const verifyPhoneOTP = async (event) => {
-    event.preventDefault();
-
-    setError('');
-    setMessage('');
-
-    if (!/^\d{6}$/.test(otp)) {
-      setError('Enter the 6-digit OTP.');
+  const verifyOtp = async () => {
+    if (otp.length !== OTP_LENGTH) {
+      showError(`Enter the ${OTP_LENGTH}-digit OTP.`);
       return;
     }
 
     setLoading(true);
+    setFeedback(null);
 
     try {
       const result = await api('/auth/verify-otp', {
@@ -95,28 +105,32 @@ export default function Login() {
         body: { phone, otp, purpose: 'customer_login' },
       });
 
-      saveAuthSession(result);
-      setMessage('Logged in. Taking you to your account.');
-      navigate('/account', { replace: true });
+      finishLogin(result, 'Logged in. Taking you to your account.');
     } catch (err) {
-      setError(err.message || 'The OTP did not match. Try again.');
-    } finally {
+      showError(err.message || 'The OTP did not match. Try again.');
       setLoading(false);
     }
   };
 
-  const handleGoogleLogin = async (credentialResponse) => {
-    setError('');
-    setMessage('');
+  // Enter dabane par bhi sahi step chalega
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    if (loading) return;
 
+    if (otpSent) verifyOtp();
+    else sendOtp();
+  };
+
+  const handleGoogleLogin = async (credentialResponse) => {
     const credential = credentialResponse?.credential;
 
     if (!credential) {
-      setError('Google did not return a sign-in token. Try again.');
+      showError('Google did not return a sign-in token. Try again.');
       return;
     }
 
     setLoading(true);
+    setFeedback(null);
 
     try {
       const result = await api('/auth/google', {
@@ -124,24 +138,24 @@ export default function Login() {
         body: { credential },
       });
 
-      saveAuthSession(result);
-      setMessage('Logged in with Google. Taking you to your account.');
-      navigate('/account', { replace: true });
+      finishLogin(result, 'Logged in with Google. Taking you to your account.');
     } catch (err) {
-      setError(err.message || 'Google login failed. Try again.');
-    } finally {
+      showError(err.message || 'Google login failed. Try again.');
       setLoading(false);
     }
   };
 
   const changePhoneNumber = () => {
-    clearTimer();
     setOtpSent(false);
     setOtp('');
-    setMessage('');
-    setError('');
     setResendTimer(0);
+    setFeedback(null);
   };
+
+  const hasError = feedback?.type === 'error';
+  const submitLabel = otpSent
+    ? loading ? 'Verifying…' : 'Verify and login'
+    : loading ? 'Sending OTP…' : 'Send OTP';
 
   return (
     <main className={styles.page}>
@@ -188,24 +202,41 @@ export default function Login() {
             </p>
           </header>
 
-          {error && (
-            <div className={styles.error} role="alert">
-              <span className={styles.messageIcon}>!</span>
-              {error}
-            </div>
-          )}
+          {/* Live region hamesha DOM mein rehta hai taaki screen readers announce karein */}
+          <div aria-live="polite">
+            {feedback && (
+              <div
+                className={styles.alert}
+                data-type={feedback.type}
+                role={hasError ? 'alert' : 'status'}
+              >
+                {hasError ? (
+                  <CircleAlert size={18} aria-hidden="true" />
+                ) : (
+                  <CircleCheck size={18} aria-hidden="true" />
+                )}
+                <span>{feedback.text}</span>
+              </div>
+            )}
+          </div>
 
-          {message && (
-            <div className={styles.success} role="status">
-              <span className={styles.messageIcon}>✓</span>
-              {message}
-            </div>
-          )}
+          <form onSubmit={handleSubmit} noValidate>
+            <div className={styles.labelRow}>
+              <label className={styles.label} htmlFor="phone">
+                Mobile number
+              </label>
 
-          <form onSubmit={verifyPhoneOTP} noValidate>
-            <label className={styles.label} htmlFor="phone">
-              Mobile number
-            </label>
+              {otpSent && (
+                <button
+                  type="button"
+                  className={styles.textButton}
+                  onClick={changePhoneNumber}
+                  disabled={loading}
+                >
+                  Change
+                </button>
+              )}
+            </div>
 
             <div className={styles.phoneInput}>
               <span className={styles.countryCode}>+91</span>
@@ -217,44 +248,42 @@ export default function Login() {
                 autoComplete="tel-national"
                 value={phone}
                 onChange={(event) => {
-                  setPhone(event.target.value.replace(/\D/g, '').slice(0, 10));
-                  setOtpSent(false);
-                  setOtp('');
-                  setError('');
-                  setMessage('');
-                  clearTimer();
-                  setResendTimer(0);
+                  setPhone(digitsOnly(event.target.value, 10));
+                  if (feedback) setFeedback(null);
                 }}
                 placeholder="10-digit mobile number"
-                required
+                aria-invalid={hasError && !otpSent}
                 disabled={otpSent || loading}
+                autoFocus
               />
             </div>
 
             {otpSent && (
               <div className={styles.otpSection}>
                 <label className={styles.label} htmlFor="otp">
-                  6-digit OTP
+                  {OTP_LENGTH}-digit OTP
                 </label>
 
                 <input
+                  ref={otpRef}
                   id="otp"
                   className={styles.otpInput}
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  maxLength={6}
+                  maxLength={OTP_LENGTH}
                   value={otp}
-                  onChange={(event) =>
-                    setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))
-                  }
+                  onChange={(event) => {
+                    setOtp(digitsOnly(event.target.value, OTP_LENGTH));
+                    if (feedback) setFeedback(null);
+                  }}
                   placeholder="000000"
-                  required
-                  autoFocus
+                  aria-invalid={hasError}
+                  disabled={loading}
                 />
 
                 <div className={styles.resendRow}>
-                  <span>Didn't get the code?</span>
+                  <span>Didn&rsquo;t get the code?</span>
 
                   {resendTimer > 0 ? (
                     <span className={styles.timer}>
@@ -264,43 +293,30 @@ export default function Login() {
                     <button
                       type="button"
                       className={styles.textButton}
-                      onClick={sendPhoneOTP}
+                      onClick={sendOtp}
                       disabled={loading}
                     >
                       Resend OTP
                     </button>
                   )}
                 </div>
-
-                <button
-                  type="button"
-                  className={styles.textButton}
-                  onClick={changePhoneNumber}
-                  disabled={loading}
-                >
-                  Change mobile number
-                </button>
               </div>
             )}
 
-            {!otpSent ? (
-              <button
-                type="button"
-                className={styles.primaryButton}
-                onClick={sendPhoneOTP}
-                disabled={loading}
-              >
-                {loading ? 'Sending OTP...' : 'Send OTP'}
-              </button>
-            ) : (
-              <button
-                type="submit"
-                className={styles.primaryButton}
-                disabled={loading}
-              >
-                {loading ? 'Verifying...' : 'Verify and login'}
-              </button>
-            )}
+            <button
+              type="submit"
+              className={styles.primaryButton}
+              disabled={loading}
+            >
+              {loading && (
+                <LoaderCircle
+                  size={18}
+                  className={styles.spinner}
+                  aria-hidden="true"
+                />
+              )}
+              {submitLabel}
+            </button>
           </form>
 
           <div className={styles.divider}>
@@ -309,17 +325,21 @@ export default function Login() {
             <span />
           </div>
 
-          <div className={styles.googleButton}>
+          <div
+            ref={googleRef}
+            className={styles.googleButton}
+            data-busy={loading}
+          >
             <GoogleLogin
               onSuccess={handleGoogleLogin}
-              onError={() => setError('Google login failed. Try again.')}
+              onError={() => showError('Google login failed. Try again.')}
               useOneTap={false}
               auto_select={false}
               text="continue_with"
               shape="rectangular"
               theme="outline"
               size="large"
-              width="100%"
+              width={googleWidth}
             />
           </div>
 

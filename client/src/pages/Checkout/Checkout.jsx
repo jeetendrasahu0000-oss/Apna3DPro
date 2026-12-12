@@ -13,6 +13,7 @@ import { api } from '../../api/client.js';
 import styles from './Checkout.module.css';
 
 const CART_KEY = 'apna-cart';
+const GUEST_ORDER_IDS_KEY = 'guest-order-ids';
 
 const UPPER_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 const BOTTOM_SIZES = ['28', '30', '32', '34', '36'];
@@ -34,6 +35,11 @@ function loadRazorpayScript() {
     );
 
     if (existingScript) {
+      if (existingScript.dataset.loaded === 'true') {
+        resolve(Boolean(window.Razorpay));
+        return;
+      }
+
       existingScript.addEventListener(
         'load',
         () => resolve(true),
@@ -56,7 +62,11 @@ function loadRazorpayScript() {
 
     script.async = true;
 
-    script.onload = () => resolve(true);
+    script.onload = () => {
+      script.dataset.loaded = 'true';
+      resolve(true);
+    };
+
     script.onerror = () => resolve(false);
 
     document.body.appendChild(script);
@@ -138,6 +148,53 @@ function prepareOrderItems(items) {
   }
 
   return Array.from(grouped.values());
+}
+
+// ---------------------------------------------
+// GUEST ORDER TOKEN HELPERS
+// ---------------------------------------------
+
+function getGuestOrderHeaders(token) {
+  return token
+    ? { 'x-guest-order-token': token }
+    : {};
+}
+
+function saveGuestOrderToken(orderId, token) {
+  if (!orderId || !token) return;
+
+  try {
+    const id = String(orderId);
+
+    // Save private guest token.
+    localStorage.setItem(
+      `guest-order-token-${id}`,
+      token
+    );
+
+    // Save guest order IDs for My Orders page.
+    const savedIds = JSON.parse(
+      localStorage.getItem(GUEST_ORDER_IDS_KEY) || '[]'
+    );
+
+    const ids = Array.isArray(savedIds)
+      ? savedIds.map(String)
+      : [];
+
+    if (!ids.includes(id)) {
+      ids.push(id);
+    }
+
+    localStorage.setItem(
+      GUEST_ORDER_IDS_KEY,
+      JSON.stringify(ids)
+    );
+  } catch (error) {
+    console.error(
+      'Unable to save guest order token:',
+      error
+    );
+  }
 }
 
 // ---------------------------------------------
@@ -234,29 +291,30 @@ export default function Checkout() {
     let cancelled = false;
 
     const timer = setTimeout(async () => {
-      try {
-        setShippingLoading(true);
+      setShippingLoading(true);
 
+      try {
         const data = await api('/orders/shipping-quote', {
           method: 'POST',
 
           body: {
             pincode: form.pincode,
             paymentMethod: currentPaymentMethod,
-            declaredValue: subtotal,
+            declaredValue: Number(subtotal.toFixed(2)),
           },
         });
 
         if (cancelled) return;
 
+        const charge = Number(data.quote?.shippingCharge);
+
         if (
           !data.quote ||
-          !Number.isFinite(
-            Number(data.quote.shippingCharge)
-          )
+          !Number.isFinite(charge) ||
+          charge < 0
         ) {
           throw new Error(
-            'Invalid shipping quote received.'
+            'Invalid shipping quote received from server.'
           );
         }
 
@@ -387,6 +445,10 @@ export default function Checkout() {
     return {
       items: orderItems,
       shippingAddress,
+
+      // Customer email backend ko bhejenge.
+      customerEmail: form.email.trim(),
+
       paymentMethod: currentPaymentMethod,
     };
   }
@@ -414,6 +476,12 @@ export default function Checkout() {
       );
     }
 
+    // Save guest access token and order ID.
+    saveGuestOrderToken(
+      data.order._id,
+      data.guestAccessToken
+    );
+
     completeOrder(data.order);
   }
 
@@ -433,6 +501,8 @@ export default function Checkout() {
       );
     }
 
+    // STEP 1: CREATE ORDER
+
     const orderData = await api('/orders', {
       method: 'POST',
 
@@ -445,11 +515,29 @@ export default function Checkout() {
     const order = orderData.order;
 
     if (!order?._id) {
-      throw new Error('Unable to create your order.');
+      throw new Error(
+        'Unable to create your order.'
+      );
     }
+
+    // STEP 2: SAVE GUEST TOKEN
+
+    const guestOrderToken =
+      orderData.guestAccessToken || '';
+
+    saveGuestOrderToken(
+      order._id,
+      guestOrderToken
+    );
+
+    // STEP 3: CREATE RAZORPAY PAYMENT
 
     const paymentData = await api('/payment/create', {
       method: 'POST',
+
+      headers: getGuestOrderHeaders(
+        guestOrderToken
+      ),
 
       body: {
         orderId: order._id,
@@ -465,9 +553,13 @@ export default function Checkout() {
       );
     }
 
+    // STEP 4: RAZORPAY OPTIONS
+
     const options = {
       key: paymentData.keyId,
+
       amount: paymentData.amount,
+
       currency: paymentData.currency,
 
       name: 'APNA MENS WEAR',
@@ -488,21 +580,32 @@ export default function Checkout() {
         color: '#b08b45',
       },
 
+      // STEP 5: VERIFY PAYMENT
+
       handler: async (response) => {
         try {
-          setMessage('Verifying your payment...');
+          setMessage(
+            'Verifying your payment...'
+          );
 
           const verifyData = await api(
             '/payment/verify',
             {
               method: 'POST',
 
+              headers: getGuestOrderHeaders(
+                guestOrderToken
+              ),
+
               body: {
                 orderId: order._id,
+
                 razorpay_order_id:
                   response.razorpay_order_id,
+
                 razorpay_payment_id:
                   response.razorpay_payment_id,
+
                 razorpay_signature:
                   response.razorpay_signature,
               },
@@ -615,7 +718,8 @@ export default function Checkout() {
       setLoading(false);
 
       setMessage(
-        error.message || 'Unable to place your order.'
+        error.message ||
+          'Unable to place your order.'
       );
     }
   }
@@ -649,7 +753,7 @@ export default function Checkout() {
           ).toLocaleString('en-IN')}
         </p>
 
-        <Link to="/account">
+        <Link to="/my-orders">
           View My Orders
         </Link>
 
@@ -1018,7 +1122,6 @@ export default function Checkout() {
 
             <div className={styles.summaryRow}>
               <span>Total Items</span>
-
               <span>{totalItems}</span>
             </div>
 
@@ -1032,7 +1135,6 @@ export default function Checkout() {
 
             <div className={styles.summaryRow}>
               <span>GST</span>
-
               <span>₹0</span>
             </div>
 

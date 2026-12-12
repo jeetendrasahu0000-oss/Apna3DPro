@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router } from "express";
 
 import {
   createOrder,
@@ -8,35 +8,58 @@ import {
   downloadChallan,
   getAllOrders,
   updateOrderStatus,
-} from '../controllers/orderController.js';
+} from "../controllers/orderController.js";
 
-import { protect } from '../middleware/auth.js';
-import admin from '../middleware/admin.js';
+import {
+  protect,
+  optionalProtect,
+  admin,
+} from "../middleware/auth.js";
 
 const r = Router();
 
-// All order routes require login
-r.use(protect);
+// ---------------------------------------------
+// SHIPPING QUOTE
+// Guest + Logged-in customer
+// ---------------------------------------------
 
-// Shipping quote
-r.post('/shipping-quote', createShippingQuote);
+r.post("/shipping-quote", createShippingQuote);
 
-// Create order
-r.post('/', createOrder);
+// ---------------------------------------------
+// CREATE ORDER
+// Guest + Logged-in customer
+// ---------------------------------------------
 
-// Customer orders
-r.get('/my', getMyOrders);
+r.post("/", optionalProtect, createOrder);
 
-// Admin orders
-r.get('/', admin, getAllOrders);
+// ---------------------------------------------
+// CUSTOMER MY ORDERS
+// Login required
+// ---------------------------------------------
 
-// Single order
-r.get('/:id', getOrder);
+r.get("/my", protect, getMyOrders);
 
-// Download challan
-r.get('/:id/challan', downloadChallan);
+// ---------------------------------------------
+// ADMIN ORDERS
+// Admin access required
+// ---------------------------------------------
 
-// Admin update order status
-r.put('/:id/status', admin, updateOrderStatus);
+r.get("/", protect, admin, getAllOrders);
+
+r.put("/:id/status", protect, admin, updateOrderStatus);
+
+// ---------------------------------------------
+// SINGLE ORDER DETAILS
+// Guest token OR registered customer
+// ---------------------------------------------
+
+r.get("/:id", optionalProtect, getOrder);
+
+// ---------------------------------------------
+// DOWNLOAD CHALLAN
+// Guest token OR registered customer
+// ---------------------------------------------
+
+r.get("/:id/challan", optionalProtect, downloadChallan);
 
 export default r;

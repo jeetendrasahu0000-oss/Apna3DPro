@@ -5,8 +5,8 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
-import contactRoutes from './routes/contactRoutes.js';
 
+import contactRoutes from './routes/contactRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import otpRoutes from './routes/otpRoutes.js';
 import productRoutes from './routes/productRoutes.js';
@@ -37,7 +37,7 @@ app.set('trust proxy', 1);
 // ======================================
 
 const allowedOrigins = [
- 'https://apnamenswear.shop',
+  'https://apnamenswear.shop',
   'https://www.apnamenswear.shop',
   'http://localhost:5173',
   'http://127.0.0.1:5173',
@@ -51,8 +51,6 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests without an Origin header
-      // (server-to-server requests)
       if (!origin) {
         return callback(null, true);
       }
@@ -79,9 +77,11 @@ app.use(
       'OPTIONS',
     ],
 
+    // Guest checkout custom header added
     allowedHeaders: [
       'Content-Type',
       'Authorization',
+      'x-guest-order-token',
     ],
   })
 );

@@ -4,6 +4,44 @@ import HttpError from '../utils/httpError.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import { getRazorpay } from '../utils/razorpay.js';
 
+const hashGuestToken = (token) =>
+  crypto.createHash('sha256').update(token).digest('hex');
+
+async function findAuthorizedOrder(orderId, req) {
+  const order = await Order.findById(orderId).select('+guestAccessTokenHash');
+
+  if (!order) {
+    throw new HttpError(404, 'Order not found');
+  }
+
+  if (req.user) {
+    if (String(order.user || '') !== String(req.user._id)) {
+      throw new HttpError(403, 'Order access denied');
+    }
+  } else {
+    const token = String(
+      req.headers['x-guest-order-token'] || ''
+    ).trim();
+
+    if (!token || !order.guestAccessTokenHash) {
+      throw new HttpError(403, 'Guest order verification required');
+    }
+
+    const received = Buffer.from(hashGuestToken(token), 'hex');
+    const saved = Buffer.from(order.guestAccessTokenHash, 'hex');
+
+    const valid =
+      received.length === saved.length &&
+      crypto.timingSafeEqual(received, saved);
+
+    if (!valid) {
+      throw new HttpError(403, 'Invalid guest order token');
+    }
+  }
+
+  return order;
+}
+
 // POST /api/payment/create
 export const createPayment = asyncHandler(async (req, res) => {
   const { orderId } = req.body;
@@ -12,21 +50,17 @@ export const createPayment = asyncHandler(async (req, res) => {
     throw new HttpError(400, 'Order ID is required');
   }
 
-  const order = await Order.findOne({
-    _id: orderId,
-    user: req.user._id,
-  });
-
-  if (!order) {
-    throw new HttpError(404, 'Order not found');
-  }
+  const order = await findAuthorizedOrder(orderId, req);
 
   if (order.paymentStatus === 'paid') {
     throw new HttpError(400, 'Order is already paid');
   }
 
   if (order.paymentMethod !== 'razorpay') {
-    throw new HttpError(400, 'This order is not configured for online payment');
+    throw new HttpError(
+      400,
+      'This order is not configured for online payment'
+    );
   }
 
   const rzp = getRazorpay();
@@ -37,19 +71,16 @@ export const createPayment = asyncHandler(async (req, res) => {
     receipt: String(order.challanNo || order._id).replace(/\//g, '-'),
   });
 
-  // Razorpay details must be saved inside payment object.
   order.payment = order.payment || {};
-
   order.payment.method = 'razorpay';
   order.payment.status = 'pending';
   order.payment.razorpayOrderId = rzpOrder.id;
-
-  // Keep top-level status synchronized.
   order.paymentStatus = 'pending';
 
   await order.save();
 
   res.json({
+    success: true,
     keyId: process.env.RAZORPAY_KEY_ID,
     razorpayOrderId: rzpOrder.id,
     amount: rzpOrder.amount,
@@ -76,37 +107,23 @@ export const verifyPayment = asyncHandler(async (req, res) => {
     throw new HttpError(400, 'Missing payment fields');
   }
 
-  const order = await Order.findOne({
-    _id: orderId,
-    user: req.user._id,
-  });
+  const order = await findAuthorizedOrder(orderId, req);
 
-  if (!order) {
-    throw new HttpError(404, 'Order not found');
-  }
-
-  // Already verified: return success without processing again.
   if (
     order.paymentStatus === 'paid' &&
     order.payment?.razorpayPaymentId === razorpay_payment_id
   ) {
     return res.json({
+      success: true,
       message: 'Payment already verified',
       order,
     });
   }
 
-  // Compare against the nested Razorpay Order ID.
-  const savedRazorpayOrderId = order.payment?.razorpayOrderId;
-
   if (
-    !savedRazorpayOrderId ||
-    savedRazorpayOrderId !== razorpay_order_id
+    order.payment?.razorpayOrderId !== razorpay_order_id
   ) {
-    throw new HttpError(
-      400,
-      'Payment does not match this order. Razorpay Order ID mismatch.'
-    );
+    throw new HttpError(400, 'Razorpay Order ID mismatch');
   }
 
   const secret = process.env.RAZORPAY_KEY_SECRET;
@@ -120,23 +137,21 @@ export const verifyPayment = asyncHandler(async (req, res) => {
     .update(`${razorpay_order_id}|${razorpay_payment_id}`)
     .digest('hex');
 
-  const expectedBuffer = Buffer.from(expectedSignature);
-  const receivedBuffer = Buffer.from(String(razorpay_signature));
+  const expected = Buffer.from(expectedSignature, 'hex');
+  const received = Buffer.from(String(razorpay_signature), 'hex');
 
   const valid =
-    expectedBuffer.length === receivedBuffer.length &&
-    crypto.timingSafeEqual(expectedBuffer, receivedBuffer);
+    expected.length === received.length &&
+    crypto.timingSafeEqual(expected, received);
 
   if (!valid) {
     order.payment.status = 'failed';
     order.paymentStatus = 'failed';
-
     await order.save();
 
     throw new HttpError(400, 'Payment signature verification failed');
   }
 
-  // Payment verified successfully.
   order.payment.method = 'razorpay';
   order.payment.status = 'paid';
   order.payment.razorpayPaymentId = razorpay_payment_id;
@@ -152,6 +167,7 @@ export const verifyPayment = asyncHandler(async (req, res) => {
   await order.save();
 
   res.json({
+    success: true,
     message: 'Payment verified successfully',
     order,
   });

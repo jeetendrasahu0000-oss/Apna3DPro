@@ -341,6 +341,7 @@ export default function AIAssistant({ isOpen, onClose }) {
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
 
+  const overlayRef = useRef(null);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -348,7 +349,12 @@ export default function AIAssistant({ isOpen, onClose }) {
   useEffect(() => {
     if (!isOpen) return undefined;
 
-    const timer = setTimeout(() => inputRef.current?.focus(), 200);
+    // Touch device par apne aap focus nahi karte, warna keyboard
+    // turant khul jata hai aur chat window hil jati hai.
+    const isTouch = window.matchMedia('(pointer: coarse)').matches;
+    const timer = isTouch
+      ? null
+      : setTimeout(() => inputRef.current?.focus(), 200);
 
     const handleEscape = (event) => {
       if (event.key === 'Escape') onClose?.();
@@ -361,6 +367,38 @@ export default function AIAssistant({ isOpen, onClose }) {
       window.removeEventListener('keydown', handleEscape);
     };
   }, [isOpen, onClose]);
+
+  // MOBILE KEYBOARD FIT
+  // Keyboard khulne par overlay ko visible area jitna rakho,
+  // taaki chat window keyboard ke upar rahe aur page bahar na khiske.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const el = overlayRef.current;
+    const vv = window.visualViewport;
+    const isMobile = window.matchMedia('(max-width: 600px)').matches;
+
+    if (!el || !vv || !isMobile) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden'; // peeche ka page scroll na ho
+
+    const update = () => {
+      el.style.height = `${vv.height}px`;
+      el.style.top = `${vv.offsetTop}px`;
+      el.style.bottom = 'auto';
+    };
+
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isOpen]);
 
   // AUTO SCROLL
   useEffect(() => {
@@ -469,7 +507,7 @@ export default function AIAssistant({ isOpen, onClose }) {
   const isFresh = messages.length === 1;
 
   return (
-    <div className={styles.overlay} onMouseDown={onClose}>
+    <div ref={overlayRef} className={styles.overlay} onMouseDown={onClose}>
       <section
         className={styles.chatWindow}
         role="dialog"

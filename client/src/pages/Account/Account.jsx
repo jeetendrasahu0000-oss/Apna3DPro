@@ -138,26 +138,96 @@ export default function Account() {
         setLoading(true);
         setError('');
 
-        const [userData, orderData] = await Promise.all([
-          api('/auth/me'),
-          api('/orders/my'),
-        ]);
-       console.log(
-  'COMPLETE ORDER DATA:',
-  JSON.stringify(orderData, null, 2)
-);
+        // Login is required for the account page itself.
+        const userData = await api('/auth/me');
+        const orderData = await api('/orders/my');
 
         if (ignore) return;
 
         const currentUser = userData.user || userData;
 
-        setUser(currentUser);
+        const accountOrders = Array.isArray(orderData)
+          ? orderData
+          : orderData.orders || [];
 
-        setOrders(
-          Array.isArray(orderData)
-            ? orderData
-            : orderData.orders || []
+        // Guest checkout tokens are stored on this browser.
+        // Read both sessionStorage (older Checkout version)
+        // and localStorage (persistent Checkout version).
+        let guestOrderIds = [];
+
+        try {
+          const sessionIds = JSON.parse(
+            sessionStorage.getItem('guest-order-ids') || '[]'
+          );
+
+          const localIds = JSON.parse(
+            localStorage.getItem('guest-order-ids') || '[]'
+          );
+
+          guestOrderIds = [
+            ...new Set([
+              ...(Array.isArray(sessionIds) ? sessionIds : []),
+              ...(Array.isArray(localIds) ? localIds : []),
+            ].map(String)),
+          ];
+        } catch (storageError) {
+          console.warn('Unable to read saved guest orders:', storageError);
+        }
+
+        const guestOrders = await Promise.all(
+          guestOrderIds.map(async (orderId) => {
+            let guestToken = '';
+
+            try {
+              guestToken =
+                sessionStorage.getItem(`guest-order-token-${orderId}`) ||
+                localStorage.getItem(`guest-order-token-${orderId}`) ||
+                '';
+            } catch {
+              guestToken = '';
+            }
+
+            if (!guestToken) return null;
+
+            try {
+              const response = await api(`/orders/${encodeURIComponent(orderId)}`, {
+                headers: {
+                  'x-guest-order-token': guestToken,
+                },
+              });
+
+              return response.order || null;
+            } catch (guestOrderError) {
+              // A token can be invalidated or an order may no longer exist.
+              console.warn(
+                `Unable to load guest order ${orderId}:`,
+                guestOrderError.message
+              );
+              return null;
+            }
+          })
         );
+
+        // Merge account orders and verified guest orders.
+        // The backend verifies each guest token before returning an order.
+        const mergedOrders = [
+          ...accountOrders,
+          ...guestOrders.filter(Boolean),
+        ];
+
+        const uniqueOrders = Array.from(
+          new Map(
+            mergedOrders
+              .filter((order) => order?._id)
+              .map((order) => [String(order._id), order])
+          ).values()
+        ).sort(
+          (a, b) =>
+            new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        );
+
+        setUser(currentUser);
+        setOrders(uniqueOrders);
 
         window.dispatchEvent(
           new CustomEvent('auth-changed', {

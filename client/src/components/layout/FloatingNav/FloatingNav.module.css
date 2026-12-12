@@ -821,3 +821,13 @@
     transition: none;
   }
 }
+.bottomNav {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.bottomItem {
+  min-width: 0;
+  font-size: 10px;
+  gap: 4px;
+  white-space: nowrap;
+}
